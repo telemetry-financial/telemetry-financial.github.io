@@ -3021,7 +3021,7 @@ var _SET_DEF={
   debts:{apTime:'00:01',notify:true},
   plan:{age:95,paths:300,s1:25,s2:50,crLo:3,crHi:6,low:0},
   data:{backupDays:30},
-  prices:{live:true,sec:60}
+  prices:{live:false,sec:60}
 };
 function _stRaw(){try{if(typeof tabUI!=='undefined'&&tabUI&&typeof tabUI==='object'){if(!tabUI.settings||typeof tabUI.settings!=='object')tabUI.settings={};return tabUI.settings;}}catch(e){}return {};}
 function _S(path){var a=path.split('.'),r=_stRaw(),d=_SET_DEF;
@@ -3130,7 +3130,7 @@ td.r .mb-pill{margin-left:0}
   <nav class="tab-nav">
     <button class="tab-btn active" onclick="switchTab(&#39;dash&#39;)"><svg class="ic"><use href="#i-dashboard"/></svg>Dashboard</button>
     <button class="tab-btn" onclick="switchTab(&#39;budget&#39;)"><svg class="ic"><use href="#i-wallet"/></svg>① Budget</button>
-    <button class="tab-btn" onclick="switchTab(&#39;spending&#39;)"><svg class="ic"><use href="#i-receipt"/></svg>Spending</button>
+    <button class="tab-btn" onclick="switchTab(&#39;spending&#39;)"><svg class="ic"><use href="#i-receipt"/></svg>Spending<small style="font-size:.62em;margin-left:.35em;padding:0 .35em;border:1px solid currentColor;border-radius:6px;opacity:.75">beta</small></button>
     <button class="tab-btn" onclick="switchTab(&#39;debts&#39;)"><svg class="ic"><use href="#i-credit-card"/></svg>② Debts</button>
     <button class="tab-btn" onclick="switchTab(&#39;accounts&#39;)"><svg class="ic"><use href="#i-banknote"/></svg>③ Accounts</button>
     <button class="tab-btn" onclick="switchTab(&#39;portfolio&#39;)"><svg class="ic"><use href="#i-line-chart"/></svg>Investment Portfolio</button>
@@ -3140,6 +3140,7 @@ td.r .mb-pill{margin-left:0}
     <button class="tab-btn" onclick="switchTab(&#39;vehicles&#39;)"><svg class="ic"><use href="#i-car"/></svg>Vehicles</button>
     <button class="tab-btn" onclick="switchTab(&#39;tools&#39;)"><svg class="ic"><use href="#i-wrench"/></svg>Tools</button>
   </nav>
+  <div class="tf-local" data-notx="1" style="display:flex;flex-wrap:wrap;gap:.25rem .6rem;align-items:center;font-size:.72rem;color:var(--muted);margin:-.35rem 0 .7rem">🔒 Your data stays on this device. <a href="#" onclick="exportBackup();return false" style="color:var(--accent)">Download a backup</a></div>
 
   <!-- Persistent outcome header — your FIRE date / net worth / status, on every tab -->
   <div id="fp-outcome-bar" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.5rem .35rem;margin:0 0 .9rem"></div>
@@ -21008,6 +21009,23 @@ const _CIV_MAP=[
   [/Pension Start Year/g,'Stop-Working Year'],
   [/^Pension Income$/g,'Pension (if any)'],
 ];
+
+// Plain words for the public app (applied by the same text layer as the civilian wording). Specific phrases first.
+const _PLAIN_MAP=[
+  [/FIRE PLANNER/g,'STOP-WORKING PLAN'],[/FIRE [Pp]lanner/g,'Stop-working plan'],
+  [/FIRE [Ss]core/g,'Readiness score'],
+  [/COAST-FIRE/g,'COAST POINT'],[/Coast[- ]FIRE/g,'Coast point'],
+  [/FI PROGRESS/g,'PROGRESS TO INDEPENDENCE'],[/FI Progress/g,'Progress to independence'],
+  [/\bFI (?=(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b)/g,'Independent '],
+  [/FIRE reached:/g,'Independent by:'],
+  [/÷ FIRE \$/g,'÷ amount needed $'],
+  [/the FIRE engine/g,'the plan'],[/FIRE inputs/g,'plan inputs'],[/your FIRE plan/g,'your plan'],[/Your FIRE plan/g,'Your plan'],[/↔ FIRE plan/g,'↔ plan'],
+  [/\(counts in FIRE\)/g,'(counts toward your plan)'],
+  [/FIRE number/g,'amount you need'],[/FIRE Number/g,'Amount you need'],[/FIRE date/g,'stop-working date'],[/FIRE Date/g,'Stop-working date'],
+  [/^FIRE$/g,'Plan'],
+  [/Run Monte Carlo/g,'Run the market test'],[/Monte Carlo running…/g,'Market test running…'],[/Monte Carlo (\d+%)/g,'Chance your money lasts: $1'],[/^Monte Carlo$/g,'Market test'],[/Monte Carlo/g,'market test'],
+  [/Snowball \(lowest balance first\)/g,'Smallest balance first'],[/Avalanche \(highest APR first\)/g,'Highest rate first'],[/^Snowball$/g,'Smallest balance first'],[/^Avalanche$/g,'Highest rate first'],[/your snowball/g,'your payoff plan'],
+];
 function _branchMap(B){return [[/the Navy/g,'the '+B],[/Navy retirement/g,B+' retirement'],[/Navy pay/g,B+' pay'],[/^Navy$/g,B]];}
 let _txMap=null,_txRx=null,_txObs=null;
 const _TX_SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1};
@@ -21025,7 +21043,7 @@ let _obSurvOpt=null;
 function applyProfile(){
   const civ=_isCiv(),B=_branch();
   document.body.classList.toggle('civ',civ);
-  _txMap=civ?_CIV_MAP:(B&&B!=='Navy'?_branchMap(B):null);
+  _txMap=civ?_CIV_MAP:(B&&B!=='Navy'?_branchMap(B):null);_txMap=(_txMap||[]).concat(_PLAIN_MAP);
   if(_txObs){_txObs.disconnect();_txObs=null;}
   if(_txMap){
     _txRx=new RegExp(_txMap.map(m=>m[0].source).join('|'));
@@ -21095,19 +21113,16 @@ function _obRender(){
     const civ='<div class="ob-grid"><label class="ob-f ob-wide">What year do you plan to stop working full-time?<input type="number" id="ob-stop" min="'+y+'" max="'+(y+60)+'" step="1" value="'+_obEsc(_OB.stop||'')+'" placeholder="e.g. '+(y+20)+'"><small>A guess is fine. You can change it any time.</small></label></div>';
     return _obShell(
       '<h2 class="ob-h">About you</h2><p class="ob-p">A few basics so the math fits you. Everything can be changed later.</p>'+
-      '<div class="ob-grid">'+
-        '<label class="ob-f">Name for your plan<input type="text" id="ob-name" maxlength="40" placeholder="e.g. Sam’s Plan" value="'+_obEsc(_OB.name||'')+'"></label>'+
-        '<label class="ob-f">Your date of birth<input type="date" id="ob-dob" value="'+_obEsc(_OB.dob||'')+'"><small>Drives the age rules: 59½, Social Security, Medicare</small></label>'+
-      '</div>'+
       '<div class="ob-lbl">Are you in the military?</div>'+
       '<div class="ob-pick">'+
         '<button type="button" class="ob-opt'+(t==='military'?' on':'')+'" onclick="_obKeep();_OB.type=\'military\';_obRender()"><b>🎖️ Yes, military</b><span>Active duty. Adds military pay, pension and VA tools</span></button>'+
         '<button type="button" class="ob-opt'+(t==='civilian'?' on':'')+'" onclick="_obKeep();_OB.type=\'civilian\';_obRender()"><b>💼 No, civilian</b><span>401(k), IRA and a regular paycheck</span></button>'+
       '</div>'+
+      (t?'<div class="ob-grid">'+'<label class="ob-f">Your date of birth<input type="date" id="ob-dob" value="'+_obEsc(_OB.dob||'')+'"><small>Drives the age rules: 59½, Social Security, Medicare</small></label>'+'</div>':'')+
       (t==='military'?mil:(t==='civilian'?civ:''))+
-      (t?'<div class="ob-lbl">Optional. Gives you a useful first look</div><div class="ob-grid">'+
+      (t?'<div class="ob-lbl">Your money</div><div class="ob-grid">'+
         '<label class="ob-f">Monthly take-home pay<input type="number" id="ob-pay" min="0" step="50" placeholder="$ per month, all paychecks combined" value="'+_obEsc(_OB.pay||'')+'"></label>'+
-        '<label class="ob-f">Monthly household spending<input type="number" id="ob-spend" min="0" step="50" placeholder="$ roughly" value="'+_obEsc(_OB.spend||'')+'"></label>'+
+        '<label class="ob-f">Monthly household spending (optional)<input type="number" id="ob-spend" min="0" step="50" placeholder="$ roughly" value="'+_obEsc(_OB.spend||'')+'"></label>'+
       '</div>':'')+
       '<div class="ob-err" id="ob-err"></div>'+
       '<div class="ob-actions"><button class="ob-btn ghost" onclick="_obKeep();_OB.step=\'welcome\';_obRender()">← Back</button>'+
@@ -21116,9 +21131,13 @@ function _obRender(){
   if(s==='done'){
     const d=_OB.done||{};
     return _obShell('<h2 class="ob-h">Your plan is ready</h2>'+(d.note?'<div class="ob-note">'+d.note+'</div>':'')+
-      '<p class="ob-p">Fill these in, in order. Each step makes the next more accurate. There’s a checklist on your dashboard, too.</p>'+
-      '<ol class="ob-steps">'+_GS_ITEMS().map(i=>'<li><b>'+i.t+'</b><span>'+i.d+'</span></li>').join('')+'</ol>'+
-      '<div class="ob-actions"><button class="ob-btn ghost" onclick="obClose();switchTab(\'dash\')">Go to my dashboard</button><button class="ob-btn pri" onclick="obClose();switchTab(\'budget\')">Start with my budget →</button></div>');
+      '<p class="ob-p">What do you want to see first?</p>'+
+      '<div class="ob-pick">'+
+        '<button type="button" class="ob-opt" onclick="obClose();switchTab(\'debts\')"><b>💳 My debt-free date</b><span>Add your debts and see the day the last one is paid off</span></button>'+
+        '<button type="button" class="ob-opt" onclick="obClose();switchTab(\'fire\')"><b>🏁 When I can stop working</b><span>Your savings and retirement accounts, and the year you could be independent</span></button>'+
+        '<button type="button" class="ob-opt" onclick="obClose();switchTab(\'budget\')"><b>🧾 Where my money goes</b><span>Your monthly budget, plus card statements if you want them</span></button>'+
+      '</div>'+
+      '<div class="ob-actions"><button class="ob-btn ghost" onclick="obClose();switchTab(\'dash\')">Go to my dashboard</button></div>');
   }
 }
 function _obKeep(){['name','dob','branch','grade','pebd','ret','sys','stop','pay','spend'].forEach(k=>{const e=el('ob-'+k);if(e)_OB[k]=e.value;});}
@@ -21158,7 +21177,7 @@ function _obMilPension(){
 function obCreate(){
   _obKeep();const o=Object.assign({},_OB);
   if(!o.type)return _obErr('Choose military or civilian.');
-  if(!_parseDate(o.dob))return _obErr('Enter your date of birth. Every age-based rule depends on it.');
+  if(!_parseDate(o.dob))return _obErr('Enter your date of birth. Every age-based rule depends on it.');if(!(+o.pay>0))return _obErr('Enter your monthly take-home pay. Your budget, debt plan and savings all start from it.');
   if(o.type==='military'){
     if(!_parseDate(o.pebd))return _obErr('Enter your active-duty service date. Your pay and pension are built from it.');
     if(!/^\d{4}-\d{2}$/.test(o.ret||''))return _obErr('Pick the month you plan to retire or separate.');
