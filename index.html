@@ -26,6 +26,8 @@ window.TF_SHARED=true;
     window.TF_VERSION='2.0';
   }catch(e){ /* storage blocked: app falls back to its own in-memory behavior */ }
 })();
+/* Local calendar date (YYYY-MM-DD). toISOString() gives the UTC date, which is tomorrow after 7 pm Eastern. */
+function _localISO(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 </script>
 <script src="./vendor/sheetjs/xlsx.full.min.js"></script>
 <script>/* apply saved theme before paint to avoid a flash; default = light */(function(){try{var t=localStorage.getItem('fp_theme');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
@@ -5386,7 +5388,7 @@ async function refFetch(){
   try{
     const ctl=(typeof AbortController!=='undefined')?new AbortController():null,t=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},9000);
     const r=await fetch(REF_FEED_URL+'?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});clearTimeout(t);
-    REF_META.checked=new Date().toISOString().slice(0,10);
+    REF_META.checked=_localISO();
     if(!r.ok){REF_META.reached=r.status===404?'no feed file yet':'feed error '+r.status;return [];}
     const d=await r.json();REF_META.reached=true;
     const fetched=REF_META.checked,applied=_refApply(d,'automatic update ('+fetched+')');
@@ -5394,7 +5396,7 @@ async function refFetch(){
       ['calcFire','calcBudget','calcRetireCompare','peRender','calcTax'].forEach(f=>{try{if(typeof window[f]==='function')window[f]();}catch(e){}});
       if(typeof toast==='function')toast('Updated automatically: '+applied.join(', '),'var(--green)');}
     return applied;
-  }catch(e){REF_META.checked=new Date().toISOString().slice(0,10);REF_META.reached='offline';return [];}
+  }catch(e){REF_META.checked=_localISO();REF_META.reached='offline';return [];}
 }
 setTimeout(function(){refFetch();},2500);
 
@@ -5616,7 +5618,7 @@ function wireChartHover(canvas){
 // ═══════════════════════════════════════════════════
 // Get a FREE API key at https://finnhub.io/register and paste it below.
 // The free tier streams real-time US ETF trades over WebSocket.
-const FINNHUB_KEY=(function(){var d='YOUR_FINNHUB_KEY';try{return localStorage.getItem('finnhub_key')||d;}catch(e){return d;}})();
+const FINNHUB_KEY=(function(){try{return localStorage.getItem('finnhub_key')||'YOUR_FINNHUB_KEY';}catch(e){return 'YOUR_FINNHUB_KEY';}})();
 // [display label, Finnhub symbol].  SPY ≈ S&P 500, QQQ ≈ Nasdaq-100, DIA ≈ Dow.
 // The watchlist is editable from the ticker strip (type a symbol + Add) and persisted.
 const STOCK_DEFAULTS=[['S&P 500','SPY'],['Nasdaq 100','QQQ'],['Dow','DIA']];
@@ -5626,6 +5628,7 @@ let STOCK_TICKERS=stockWatchLoad();
 let _stockState={};
 let _stockWS=null,_stockRepaintPending=false;
 function stockSetKey(){const k=window.prompt('Paste your free Finnhub API key (get one at finnhub.io/register). It stays in this browser.');if(k&&k.trim()){try{localStorage.setItem('finnhub_key',k.trim());}catch(e){}location.reload();}}
+function _stKeyCtl(){var k='';try{k=localStorage.getItem('finnhub_key')||'';}catch(e){}return '<span style="font-size:.72rem;color:var(--muted);margin-right:.5rem;white-space:normal">'+(k?'Saved · ends in '+_esc(k.slice(-4)):'Not set · live prices are off')+'</span><button class="btn" type="button" onclick="stockSetKey()">'+(k?'Change key':'Add key')+'</button>';}
 function _stockKeyOk(){return FINNHUB_KEY&&FINNHUB_KEY!=='YOUR_FINNHUB_KEY';}
 function stockCacheSave(){try{localStorage.setItem('stock_ticker_cache',JSON.stringify(_stockState));}catch(e){}}
 function stockCacheLoad(){try{return JSON.parse(localStorage.getItem('stock_ticker_cache')||'null');}catch(e){return null;}}
@@ -10344,7 +10347,12 @@ const MarketData=(function(){
   let provider='finnhub';
   function load(){ try{return JSON.parse(localStorage.getItem(CACHE_KEY))||{byTicker:{}};}catch(e){return {byTicker:{}};} }
   function save(c){ try{localStorage.setItem(CACHE_KEY,JSON.stringify(c));}catch(e){} }
-  function today(){ return new Date().toISOString().slice(0,10); }
+  // Price sanity check: a quote far from the last price this app accepted is held until you accept it
+  // (25% if that price is at most a week old, 60% if older), so a bad feed can't silently move your net worth.
+  function _pxLimit(asOf){const d=asOf?(Date.now()-new Date(asOf).getTime())/864e5:0;return (isFinite(d)&&d<=7)?0.25:0.60;}
+  function _pxPut(c,t,q){const o=c.byTicker[t];if(o&&o.price>0&&q.price>0&&Math.abs(q.price/o.price-1)>_pxLimit(o.asOf)){(c.held=c.held||{})[t]={price:q.price,prevClose:q.prevClose,asOf:q.asOf,ref:o.price};return false;}c.byTicker[t]=q;if(c.held)delete c.held[t];return true;}
+  function acceptHeld(t){const c=load(),h=c.held&&c.held[t];if(!h)return false;c.byTicker[t]={price:h.price,prevClose:h.prevClose,asOf:h.asOf};delete c.held[t];save(c);apply(c);return true;}
+  function today(){ return _localISO(); }
   function tickers(){ const s=new Set(); (typeof portfolio!=='undefined'?portfolio:[]).forEach(function(a){(a.holdings||[]).forEach(function(h){if(_hIsCash(h))return;const t=(h.ticker||'').trim().toUpperCase(); if(t)s.add(t);});}); return Array.from(s); }
   function _fetchSector(sym){ return fetch('https://finnhub.io/api/v1/stock/profile2?symbol='+encodeURIComponent(sym)+'&token='+FINNHUB_KEY).then(function(r){return r.json();}).then(function(j){ return (j&&j.finnhubIndustry)?j.finnhubIndustry:''; }).catch(function(){return '';}); }
   function apply(c){ if(typeof portfolio==='undefined')return; const bt=(c&&c.byTicker)||{}; const sec=(c&&c.sectors)||{}; portfolio.forEach(function(a){(a.holdings||[]).forEach(function(h){ if(_hIsCash(h))return; const t=(h.ticker||'').trim().toUpperCase(); const q=bt[t]; if(q){ h.price=q.price; h.prevClose=q.prevClose; h.lastUpdated=q.asOf; } if(sec[t])h.sector=sec[t]; });}); }
@@ -10366,7 +10374,7 @@ const MarketData=(function(){
   function live(tks){ const c=load();if(!c.byTicker)c.byTicker={};tks=(tks||[]).filter(Boolean);if(!tks.length)return Promise.resolve({ok:0,total:0,limited:false});
     let limited=false;
     return Promise.allSettled(tks.map(function(t){return fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(t)+'&token='+FINNHUB_KEY).then(function(r){if(r.status===429){limited=true;throw new Error('429');}return r.json();})
-        .then(function(j){if(j&&typeof j.c==='number'&&j.c>0){c.byTicker[t]={price:j.c,prevClose:(j.pc||j.c),asOf:(j.t>0?new Date(j.t*1000):new Date()).toISOString()};return 1;}throw new Error('no quote for '+t);});}))
+        .then(function(j){if(j&&typeof j.c==='number'&&j.c>0){_pxPut(c,t,{price:j.c,prevClose:(j.pc||j.c),asOf:(j.t>0?new Date(j.t*1000):new Date()).toISOString()});return 1;}throw new Error('no quote for '+t);});}))
       .then(function(res){const ok=res.filter(function(r){return r.status==='fulfilled';}).length;if(ok>0){c.lastSuccess=new Date().toISOString();recordHistory(c);}save(c);apply(c);return {ok:ok,total:tks.length,limited:limited};});
   }
   function refresh(opts){
@@ -10374,14 +10382,14 @@ const MarketData=(function(){
     if(c.lastSync===today() && !opts.force){ apply(c); return Promise.resolve({skipped:true}); }   // daily-once gate
     const tks=tickers(); if(!tks.length)return Promise.resolve({empty:true});
     const fn=providers[provider]||providers.finnhub;
-    return Promise.allSettled(tks.map(function(t){ return fn(t).then(function(q){ c.byTicker[t]={price:q.price,prevClose:q.prevClose,asOf:new Date().toISOString()}; }); }))
+    return Promise.allSettled(tks.map(function(t){ return fn(t).then(function(q){ _pxPut(c,t,{price:q.price,prevClose:q.prevClose,asOf:new Date().toISOString()}); }); }))
       .then(function(res){ const ok=res.filter(function(r){return r.status==='fulfilled';}).length; c.lastSync=today(); if(ok>0)c.lastSuccess=new Date().toISOString();
         if(!c.sectors)c.sectors={}; const need=tks.filter(function(t){return !c.sectors[t];});   // sectors are static — fetch once per ticker
         return Promise.allSettled(need.map(function(t){ return _fetchSector(t).then(function(s){ if(s)c.sectors[t]=s; }); }))
           .then(function(){ recordHistory(c); save(c); apply(c); return {ok:ok,total:tks.length}; });
       });
   }
-  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers};
+  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers, held:function(){return load().held||{};}, acceptHeld:acceptHeld, _gate:_pxPut};
 })();
 // ===== Live prices during market hours (R7e) =====
 // While the US market is open (NYSE hours and holidays, Eastern time) the app polls quotes for every
@@ -10439,13 +10447,15 @@ function _pvLiveStatus(){const C=_pvLiveCfg(),M=_mktState(),st=(typeof MarketDat
 function _pvPxStale(lu){if(!lu)return true;const d=new Date(lu);if(isNaN(d))return true;const M=_mktState(),C=_pvLiveCfg();
   if(M.open)return C.on&&_pvLiveKeyOk()?Date.now()-d>Math.max(300000,C.sec*3000):_mktET(d).iso<_mktLastSess();
   return _mktET(d).iso<_mktLastSess();}
+function _pvHeldTag(h){try{if(!h||typeof MarketData==='undefined'||!MarketData.held)return '';const t=String(h.ticker||'').trim().toUpperCase(),q=MarketData.held()[t];if(!q||!(q.ref>0))return '';const pct=Math.round((q.price/q.ref-1)*100),T=t.replace(/[^A-Z0-9.^-]/g,'');return '<small style="color:var(--orange);white-space:normal" title="The newest quote moved '+pct+'% from the last price you accepted">held '+_pvM(q.price)+' ('+(pct>0?'+':'')+pct+'%) <a href="#" onclick="pvAcceptPx(\''+T+'\');return false" style="color:var(--orange);text-decoration:underline">accept</a></small>';}catch(e){return '';}}
+function pvAcceptPx(t){if(MarketData.acceptHeld(t)){toast('Accepted the new '+t+' price','var(--green)');try{renderPortfolio();}catch(e){}if(typeof scheduleAutoSave==='function')scheduleAutoSave();}}
 function _pvPxCell(o){
   const h=o.h,px=h?(parseFloat(h.price)||parseFloat(h.cost)||0):(+o.px||0),lu=h?h.lastUpdated:o.lu;
   if(o.cash)return '<div class="pv-num pv-r" style="color:var(--muted)">'+_pvM(px||1)+'<small>cash</small></div>';
   if(!(px>0))return '<div class="pv-num pv-r" style="color:var(--muted)">—</div>';
   const d=lu?new Date(lu):null,ok=d&&!isNaN(d),E=ok?_mktET(d):null,M=_mktState(),stale=_pvPxStale(lu);
   const lbl=!ok?'not synced':(E.iso===M.iso&&M.session?(E.min>=M.close?'close':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):d.toLocaleDateString('en-US',{month:'short',day:'numeric'}));
-  return '<div class="pv-num pv-r"'+(stale?' style="color:var(--orange)" title="Price is behind — refresh prices"':'')+'>'+_pvM(px)+'<small'+(stale?' style="color:var(--orange)"':'')+'>'+lbl+'</small></div>';}
+  return '<div class="pv-num pv-r"'+(stale?' style="color:var(--orange)" title="Price is behind — refresh prices"':'')+'>'+_pvM(px)+'<small'+(stale?' style="color:var(--orange)"':'')+'>'+lbl+'</small>'+_pvHeldTag(h)+'</div>';}
 (function(){if(typeof window==='undefined'||window._pvLiveT)return;window._pvLiveT=setInterval(function(){try{if(_pvLiveDue())pvLivePoll();}catch(e){}},15000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){try{if(_pvLiveDue())pvLivePoll();}catch(e){}}});})();
 function _pfFmtUpdated(iso){ if(!iso)return ''; const d=new Date(iso); if(isNaN(d.getTime()))return ''; return 'Updated '+d.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})+' • '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
@@ -10775,6 +10785,8 @@ function _tspSetAsOf(asOf){
   e.textContent='prices as of '+asOf+(isFinite(days)&&days>=0?' · '+days+'d ago':'')+warn;
   e.style.color=col;
 }
+function _tspHeldRender(){const a=el('tsp-price-asof');if(!a)return;let sp=el('tsp-held');const H=window._tspHeld||{},ks=Object.keys(H);if(!ks.length){if(sp)sp.remove();return;}if(!sp){sp=document.createElement('span');sp.id='tsp-held';sp.style.cssText='display:inline-block;margin-left:.5rem;color:var(--orange);white-space:normal';a.insertAdjacentElement('afterend',sp);}sp.innerHTML='Price held: '+ks.map(function(k){const h=H[k],q=Math.round((h.px/h.old-1)*100);return _esc(k)+' '+(q>0?'+':'')+q+'%';}).join(', ')+' <a href="#" onclick="tspAcceptHeld();return false" style="color:var(--orange);text-decoration:underline">accept</a>';}
+function tspAcceptHeld(){const H=window._tspHeld||{},P={};let asOf='';Object.keys(H).forEach(function(k){P[k]=H[k].px;asOf=H[k].asOf||asOf;(window._tspOkPx=window._tspOkPx||{})[k]=H[k].px;});window._tspHeld={};if(Object.keys(P).length)applyTspPrices(P,asOf,true);_tspHeldRender();}
 function applyTspPrices(prices,asOf,announce){
   _tspIngestDom();
   let n=0;
@@ -10786,11 +10798,15 @@ function applyTspPrices(prices,asOf,announce){
     const sh=(tspFunds[k]&&parseFloat(tspFunds[k].sh))||0;
     const _d0=(tspFunds[k]&&tspFunds[k].pxd)||'',_d1=(typeof _tspISO==='function'?_tspISO(asOf):'')||'';
     if(_d0&&_d1&&_d1<_d0)return;   // never replace a newer close (a transfer's or one you typed) with an older one
+    // Price sanity check: hold a fund price that moved more than 10% (30% if the last price is over a week old)
+    const _old=(tspFunds[k]&&parseFloat(tspFunds[k].px))||0,_new=Number(prices[k]);
+    if(_old>0&&_new>0&&!(window._tspOkPx&&window._tspOkPx[k]===_new)){const _days=(_d0&&_d1)?(new Date(_d1)-new Date(_d0))/864e5:0,_lim=(_days>=0&&_days<=7)?0.10:0.30;if(Math.abs(_new/_old-1)>_lim){(window._tspHeld=window._tspHeld||{})[k]={px:_new,old:_old,asOf:asOf};return;}}
     tspFunds[k]={sh:sh,px:Number(prices[k]),pxd:_d1||_d0};
     n++;
   });
   if(n){renderTspFundRows();if(typeof scheduleAutoSave==='function')scheduleAutoSave();}
   if(n)_tspSetAsOf(asOf);
+  _tspHeldRender();
   if(n&&typeof _tspHistPut==='function')_tspHistPut(asOf,prices);
   if(announce)toast(n?('Updated '+n+' fund prices'+(asOf?(' · '+asOf):'')):'No matching prices found',n?'var(--green)':'var(--red)');
   return n;
@@ -10815,12 +10831,12 @@ const TSP_CACHE_KEY='tsp_px_cache_v1';
 // of this app — even opened by double-click (file://) — can read it daily.
 const TSP_FEED_URL='https://telemetry-financial.github.io/prices.json';
 function tspCacheSave(prices,asOf){
-  try{localStorage.setItem(TSP_CACHE_KEY,JSON.stringify({prices,asOf:asOf||'',fetched:new Date().toISOString().slice(0,10)}));}catch(e){}
+  try{localStorage.setItem(TSP_CACHE_KEY,JSON.stringify({prices,asOf:asOf||'',fetched:_localISO()}));}catch(e){}
 }
 function tspCacheLoad(){
   try{return JSON.parse(localStorage.getItem(TSP_CACHE_KEY)||'null');}catch(e){return null;}
 }
-function tspToday(){return new Date().toISOString().slice(0,10);}
+function tspToday(){return _localISO();}
 
 // Core live fetch from TSP.gov public price feed. Returns # of funds updated
 // (0 on failure). announce=true shows toasts (manual button); false = silent
@@ -13003,7 +13019,7 @@ function approvePurchase(id){
   const pc=purchaseCost(p);
   if(!(p.bsMode==='fin'||p.bsMode==='lumpfin')||pc.financed<=0){toast('Only financed purchases can be approved into a debt. Cash purchases stay in the planner.','var(--orange)');return;}
   const dtype=/car|truck|vehicle|auto|suv|jeep|motorcycle/i.test(p.name)?'auto':'personal';
-  const open=(typeof _isoToday==='function')?_isoToday():new Date().toISOString().slice(0,10);
+  const open=_isoToday();
   debts.push({id:dtId++,name:p.name,balance:Math.round(pc.financed),apr:(p.bsRate!=null?parseFloat(p.bsRate):7),minpmt:Math.round(pc.monthlyPay),type:dtype,dueday:1,defdate:'',notes:'Approved from purchase plan ('+_pDateLbl(p)+')',opendate:open,payments:[]});
   p.approved=true;p.debtId=dtId-1;
   debtManualOrder=debtManualOrder.filter(x=>x!==p.debtId);
@@ -14647,7 +14663,7 @@ function exportBackup(){
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;
-    a.download='telemetry-2.0-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    a.download='telemetry-2.0-backup-'+_localISO()+'.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
     _maintRecordBackup();if(typeof runMaintenanceChecks==='function')runMaintenanceChecks();
     if(typeof toast==='function')toast('Backup downloaded — keep this file safe','var(--green)');
@@ -14682,24 +14698,86 @@ function runMaintenanceChecks(){
   host.innerHTML=notices.map(n=>'<div style="display:flex;align-items:center;gap:.5rem;background:'+n.bg+';border:1px solid '+n.bd+';border-radius:10px;padding:.45rem .7rem;margin:0 0 .5rem;font-size:.62rem;line-height:1.45;color:var(--text)"><span>'+n.ic+'</span><span style="flex:1">'+n.html+'</span><span onclick="dismissMaint(\''+n.key+'\')" title="Dismiss" style="cursor:pointer;color:var(--muted);font-size:.85rem;padding:0 .2rem;line-height:1">×</span></div>').join('');
   host.style.display='block';
 }
+// ===== Backup restore (audit Phase 2) =====
+// Checks the file, previews what it holds, asks before replacing anything, and keeps the plans it
+// replaces so Settings > Data > "Undo last restore" can bring them back. Bad files are refused with a reason.
+const BK_ARRAYS=['debts','portfolio','purchases','vehicles','dpStreams','dpLumps','customCats','customAccts','expenseMilestones'];
+function _bkBadKeys(x,depth){
+  if(depth>40)return 'is nested too deeply';
+  if(x&&typeof x==='object'){const ks=Object.keys(x);for(let i=0;i<ks.length;i++){const k=ks[i];
+    if(k==='__proto__'||k==='constructor'||k==='prototype')return 'contains a forbidden key ('+k+')';
+    const r=_bkBadKeys(x[k],depth+1);if(r)return r;}}
+  return '';
+}
+function _bkValidate(data){
+  if(!data||typeof data!=='object'||Array.isArray(data))return {err:'this file is not a Telemetry Financial backup'};
+  const clients=data.clients||(data.state&&typeof data.state==='object'&&!Array.isArray(data.state)?{['c_'+Date.now()]:{name:data.name||'Imported',state:data.state}}:null);
+  if(!clients||typeof clients!=='object'||Array.isArray(clients))return {err:'no plans were found in this file'};
+  const ids=Object.keys(clients);
+  if(!ids.length)return {err:'no plans were found in this file'};
+  if(ids.length>50)return {err:'this file holds '+ids.length+' plans, more than a backup should'};
+  const bad=_bkBadKeys(data,0);if(bad)return {err:'this file '+bad};
+  const plans=[];
+  for(let i=0;i<ids.length;i++){const id=ids[i],c=clients[id];
+    if(!c||typeof c!=='object'||Array.isArray(c))return {err:'a plan in this file is unreadable'};
+    if(c.name!=null&&typeof c.name!=='string')return {err:'a plan name in this file is not text'};
+    const nm=String(c.name||'My Plan').slice(0,80),st=c.state;
+    if(!st||typeof st!=='object'||Array.isArray(st))return {err:'the plan "'+nm+'" has no saved data'};
+    for(let j=0;j<BK_ARRAYS.length;j++){const k=BK_ARRAYS[j];if(st[k]!=null&&!Array.isArray(st[k]))return {err:'the plan "'+nm+'" is damaged ('+k+')'};}
+    plans.push({id:id,name:nm,savedAt:c.savedAt||null,debts:(st.debts||[]).length,accts:(st.portfolio||[]).length,purchases:(st.purchases||[]).length});
+  }
+  return {clients:clients,plans:plans,current:(data.currentClientId&&clients[data.currentClientId])?data.currentClientId:ids[0]};
+}
+function _bkLoad(clients,current,msg){
+  saveClients(clients);_maintRecordBackup();
+  currentClientId=current;
+  if(typeof refreshClientSelect==='function')refreshClientSelect();
+  const sel=el('client-select');if(sel)sel.value=current;
+  if(clients[current])applyState(clients[current].state||{});
+  if(typeof loadClient==='function')loadClient(current);
+  if(typeof toast==='function')toast(msg,'var(--green)');
+}
+function _bkKeepCurrent(){
+  const cur=getClients()||{};if(!Object.keys(cur).length)return true;
+  try{localStorage.setItem('fp_prerestore',JSON.stringify({savedAt:Date.now(),currentClientId:currentClientId,clients:cur}));return true;}catch(e){return false;}
+}
+function _bkApply(V){
+  if(!_bkKeepCurrent()){toast('Restore stopped: there is no room to keep a copy of your current plans. Download a backup first, then try again.','var(--red)');return;}
+  _bkLoad(V.clients,V.current,'Backup restored. Settings > Data can undo it');
+}
+function _bkWhen(t){const d=t?new Date(t):null;return d&&!isNaN(d)?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'date unknown';}
+function _bkPreview(V,fname){
+  window._bkPending=V;
+  const cur=getClients()||{},nCur=Object.keys(cur).length;
+  const rows=V.plans.map(function(p){return '<li style="margin:.25rem 0"><b>'+_esc(p.name)+'</b> <span style="color:var(--muted)">· saved '+_esc(_bkWhen(p.savedAt))+' · '+p.debts+' debt'+(p.debts===1?'':'s')+' · '+p.accts+' account'+(p.accts===1?'':'s')+' · '+p.purchases+' purchase'+(p.purchases===1?'':'s')+'</span></li>';}).join('');
+  openInfoModal('Restore this backup?',
+    '<div style="font-size:.8rem;line-height:1.5"><div style="color:var(--muted);margin-bottom:.4rem;overflow-wrap:anywhere">'+_esc(fname||'backup file')+'</div>'+
+    '<ul style="margin:0 0 .7rem 1rem;padding:0">'+rows+'</ul>'+
+    '<div style="margin-bottom:.9rem">This replaces the '+nCur+' plan'+(nCur===1?'':'s')+' on this device. A copy of '+(nCur===1?'it':'them')+' is kept, and <b>Settings &gt; Data &gt; Undo last restore</b> brings '+(nCur===1?'it':'them')+' back.</div>'+
+    '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button class="btn" type="button" onclick="el(\'info-overlay\').classList.remove(\'open\');window._bkPending=null">Cancel</button><button class="btn primary" type="button" id="bk-go" onclick="_bkConfirm()">Restore</button></div></div>');
+}
+function _bkConfirm(){const V=window._bkPending;window._bkPending=null;const ov=el('info-overlay');if(ov)ov.classList.remove('open');if(V)_bkApply(V);}
+function _bkPrior(){try{const p=JSON.parse(localStorage.getItem('fp_prerestore')||'null');if(!p||!p.clients)return null;const V=_bkValidate({clients:p.clients,currentClientId:p.currentClientId});return V.err?null:{V:V,savedAt:p.savedAt};}catch(e){return null;}}
+function bkUndoRestore(){
+  const P=_bkPrior();if(!P){toast('There is no earlier restore to undo','var(--red)');return;}
+  if(typeof stClose==='function')try{stClose();}catch(e){}   // the confirm dialog sits under the Settings panel
+  confirmDelete('This brings back the plans you had before your last restore and puts the restored ones in their place, so you can switch back again.',function(){
+    if(!_bkKeepCurrent()){toast('Undo stopped: there is no room to keep a copy of the current plans.','var(--red)');return;}
+    _bkLoad(P.V.clients,P.V.current,'Earlier plans brought back');
+    if(typeof stRender==='function')try{stRender();}catch(e){}
+  },'Undo last restore?','Undo restore');
+}
 function importBackup(evt){
   const file=evt.target.files&&evt.target.files[0]; if(!file)return;
+  if(file.size>20*1024*1024){toast('Restore refused: that file is too large to be a backup','var(--red)');evt.target.value='';return;}
   const reader=new FileReader();
   reader.onload=function(e){
-    try{
-      const data=JSON.parse(e.target.result);
-      const clients=data.clients||(data.state?{['c_'+Date.now()]:{name:data.name||'Imported',state:data.state}}:null);
-      if(!clients){if(typeof toast==='function')toast('Not a valid backup file','var(--red)');return;}
-      saveClients(clients);
-      _maintRecordBackup();
-      const id=data.currentClientId&&clients[data.currentClientId]?data.currentClientId:Object.keys(clients)[0];
-      currentClientId=id;
-      if(typeof refreshClientSelect==='function')refreshClientSelect();
-      const sel=el('client-select');if(sel)sel.value=id;
-      if(clients[id])applyState(clients[id].state||{});
-      if(typeof loadClient==='function')loadClient(id);
-      if(typeof toast==='function')toast('Backup restored','var(--green)');
-    }catch(err){if(typeof toast==='function')toast('Restore failed: '+err.message,'var(--red)');}
+    let data;try{data=JSON.parse(e.target.result);}catch(err){toast('Restore refused: this file is not a readable backup','var(--red)');return;}
+    const V=_bkValidate(data);
+    if(V.err){toast('Restore refused: '+V.err,'var(--red)');return;}
+    const cur=getClients()||{};
+    if(!Object.keys(cur).length){_bkLoad(V.clients,V.current,'Backup restored');return;}
+    _bkPreview(V,file.name);
   };
   reader.readAsText(file);evt.target.value='';
 }
@@ -17844,7 +17922,7 @@ const DEFAULT_DEBT_TYPES=[
 ];
 let debtTypes=DEFAULT_DEBT_TYPES.map(t=>({...t}));
 
-function _isoToday(){return new Date().toISOString().slice(0,10);}
+function _isoToday(){return _localISO();}
 function _parseDate(x){if(!x)return null;const d=new Date(String(x).length<=10?(x+'T00:00:00'):x);return isNaN(d.getTime())?null:d;}
 // P&I only — escrow (tax+insurance) is NOT a debt payment and is excluded from
 // budget/debt totals; it shows separately on the debt card and belongs in the
@@ -19339,7 +19417,7 @@ var MISSIONS=[
   {icon:'📌',text:"Your FIRE date moves every time you make a smart financial decision. Open the Dashboard and watch it tick closer."},
 ];
 
-function todayStr(){return new Date().toISOString().slice(0,10);}
+function todayStr(){return _localISO();}
 function monthStr(){return todayStr().slice(0,7);}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function lsPut(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
@@ -19359,7 +19437,7 @@ function doCheckIn(){
   var s=lsGet(LS_STR,{ci:{count:0,last:'',longest:0},sv:{count:0,last:'',longest:0}});
   if(s.ci.last!==today){
     var y=new Date();y.setDate(y.getDate()-1);
-    var ys=y.toISOString().slice(0,10);
+    var ys=_localISO(y);
     s.ci.count=(s.ci.last===ys)?s.ci.count+1:1;
     s.ci.last=today;s.ci.longest=Math.max(s.ci.longest||0,s.ci.count);
     lsPut(LS_STR,s);
@@ -19370,7 +19448,7 @@ function doCheckIn(){
 function renderHeatmap(){
   var hm=lsGet(LS_HM,{}),g=ge('heatmap-grid'),today=todayStr(),html='';
   if(!g)return;
-  for(var i=125;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=d.toISOString().slice(0,10);
+  for(var i=125;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=_localISO(d);
     html+='<div class="hm-cell'+(hm[k]?' hm-on':'')+(k===today?' hm-today':'')+'" title="'+k+'"></div>';}
   g.innerHTML=html;
 }
@@ -20208,6 +20286,12 @@ function _icKnownAnswer(){
   try{if(typeof _mktState==='function'){var mS=function(x){return _mktState(new Date(x)).open;};
     var okM=mS('2026-12-07T15:00:00Z')&&!mS('2026-12-07T14:00:00Z')&&mS('2026-07-01T13:45:00Z')&&!mS('2026-11-26T16:00:00Z')&&mS('2026-11-27T17:30:00Z')&&!mS('2026-11-27T18:30:00Z')&&!mS('2026-04-03T15:00:00Z')&&!mS('2027-07-05T15:00:00Z')&&mS('2027-12-31T15:00:00Z')&&!mS('2027-12-24T15:00:00Z')&&!mS('2026-12-05T16:00:00Z')&&_mktLastSess(new Date('2026-12-06T15:00:00Z'))==='2026-12-04';
     add('Live prices follow market hours and holidays',okM,'Open Mon 10:00 ET and 9:45 in July; closed at 9:00, on Thanksgiving, Good Friday (Apr 3 2026), Jul 5 2027 and Dec 24 2027 (observed), weekends; 1:00 pm close the day after Thanksgiving; open Dec 31 2027; on a Sunday the last session is Friday');}}catch(e){add('Market hours',false,e.message);}
+  try{var dA=new Date(2026,11,6,23,30),dB=new Date(2026,0,1,0,5);var okD=_localISO(dA)==='2026-12-06'&&_localISO(dB)==='2026-01-01'&&_isoToday()===_pfTodayISO()&&(typeof todayStr!=='function'||todayStr()===_pfTodayISO())&&(typeof tspToday!=='function'||tspToday()===_pfTodayISO());
+    add('Dates: "today" is your local date, not UTC',okD,'11:30 pm on Dec 6 reads 2026-12-06; 12:05 am on Jan 1 reads 2026-01-01; every "today" helper matches your calendar');}catch(e){add('Dates: today is local',false,e.message);}
+  try{var bv1=_bkValidate({clients:{a:{name:'Test',state:{debts:[]}}}}),bv2=_bkValidate({clients:{}}),bv3=_bkValidate(JSON.parse('{"clients":{"a":{"state":{"__proto__":{"x":1}}}}}')),bv4=_bkValidate({clients:{a:{state:{debts:'none'}}}}),bv5=_bkValidate([1]);
+    add('Backup restore: bad files are refused',!bv1.err&&bv1.plans.length===1&&!!bv2.err&&!!bv3.err&&!!bv4.err&&!!bv5.err,'a valid plan passes; an empty file, a forbidden key, a damaged debt list and a non-backup are refused');}catch(e){add('Backup restore checks',false,e.message);}
+  try{var pc={byTicker:{ZZTEST:{price:100,prevClose:100,asOf:new Date().toISOString()}}},pg1=MarketData._gate(pc,'ZZTEST',{price:110,prevClose:100,asOf:new Date().toISOString()}),pg2=MarketData._gate(pc,'ZZTEST',{price:150,prevClose:110,asOf:new Date().toISOString()});
+    add('Prices: a large jump is held for review',pg1===true&&pg2===false&&pc.byTicker.ZZTEST.price===110&&!!pc.held&&pc.held.ZZTEST.price===150,'+10% is applied; a +36% jump is held and the last accepted price stays');}catch(e){add('Price sanity check',false,e.message);}
   try{if(typeof _stmtParse==='function'){
     var mkL=function(rows){return rows.map(function(r,i){var it=r.map(function(c){return {x:c[0],s:c[1],w:c[1].length*4};});return {p:1,y:900-i*10,items:it,text:it.map(function(x){return x.s;}).join(' ')};});};
     var rowsA=[[[100,'American Express® Gold Card']],[[94,'Closing Date 01/12/26'],[456,'Account Ending 1-23456']],[[397,'Account Total']],[[401,'Previous Balance'],[531,'$100.00']],[[401,'Payments/Credits'],[531,'-$105.00']],
@@ -22472,7 +22556,9 @@ function _stRows(sec){
   }
   if(sec==='data'){
     R.push(_stRow('Live prices','Updates investment prices while the US market is open (9:30 am–4:00 pm ET on trading days). Uses your quote key.',_stTog('prices.live',undefined,'Live prices'),'quotes stock market price'));
+    R.push(_stRow('Quote key','A free key from finnhub.io powers live prices and the ticker strip. It stays in this browser.',_stKeyCtl(),'finnhub api key quotes token'));
     R.push(_stRow('Check prices every','Shorter is closer to real time. A free quote key allows about 60 lookups a minute, so a large portfolio slows down on its own.',_stSeg('prices.sec',[[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min']]),'interval live'));
+    if(typeof _bkPrior==='function'){var _bkp=_bkPrior();if(_bkp)R.push(_stRow('Undo last restore','Brings back the plans you had before your last backup restore ('+_bkWhen(_bkp.savedAt)+').','<button class="btn" type="button" onclick="bkUndoRestore()">Undo restore</button>','restore backup undo'));}
     R.push(_stRow('Backup reminder','Nudge to download a backup file when it’s been this long.',_stSeg('data.backupDays',[[0,'Off'],[7,'Weekly'],[30,'Monthly'],[90,'Quarterly']]),'backup'));
     R.push(_stRow('Back up now','Downloads your whole plan, settings included.','<button type="button" class="st-btn" data-act="backup">Download backup</button>','export'));
     R.push(_stRow('Settings file','Export just your look and layout and load it on another copy — no financial data inside.','<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="st-btn" data-act="sexport">Export settings</button><button type="button" class="st-btn" data-act="simport">Import settings</button><input type="file" id="st-file" accept=".json,application/json" hidden></div>','import'));
@@ -22621,7 +22707,7 @@ function _stChange(e){
 function _stExport(){
   var raw=JSON.parse(JSON.stringify(_stRaw()||{}));
   var blob=new Blob([JSON.stringify({app:'telemetry-financial-settings',v:1,exportedAt:new Date().toISOString(),settings:raw},null,2)],{type:'application/json'});
-  var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='telemetry-settings-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},2000);
+  var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='telemetry-settings-'+_localISO()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},2000);
 }
 function _stImport(f){if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||d.app!=='telemetry-financial-settings'||typeof d.settings!=='object')throw new Error('Not a Telemetry settings file');
   var clean={};Object.keys(_SET_DEF).forEach(function(s){if(d.settings[s]&&typeof d.settings[s]==='object')clean[s]=d.settings[s];});
