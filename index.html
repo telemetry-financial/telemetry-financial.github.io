@@ -5048,7 +5048,6 @@ function syncNum(numId,sliderId,step){
 // ── Every slider gets an exact-entry box, and exact values survive ─────────────────────────────
 // A range input snaps its value to its step (6.07% → 6.125%). Sliders are switched to step="any" so a typed or saved
 // value is kept exactly; dragging still moves in the original steps (rounded before any handler reads the value).
-function _slDec(st){const t=String(st);return t.indexOf('.')<0?0:t.length-t.indexOf('.')-1;}
 function _slFmt(v,st){return String(Math.round(v*1e6)/1e6);}   // the exact value, minus float noise (6.375000001 → 6.375)
 function _slNum(r){return r._slBox||(r.id?el(r.id+'-n'):null);}
 function _slPrep(r){if(r.closest&&r.closest('.st-ov'))return;
@@ -5307,7 +5306,6 @@ function milPayApply(){
 }
 function iraLimit(age){return IRS_2026.iraBase+(age>=IRS_2026.iraCatchAge?IRS_2026.iraCatch:0);}
 function electiveLimit(age){return IRS_2026.electiveBase+(age>=IRS_2026.electiveCatchAge?IRS_2026.electiveCatch:0);}
-function hsaLimitIndiv(age){return IRS_2026.hsaIndiv+(age>=IRS_2026.hsaCatchAge?IRS_2026.hsaCatch:0);}
 function hsaLimitFamily(age){return IRS_2026.hsaFamily+(age>=IRS_2026.hsaCatchAge?IRS_2026.hsaCatch:0);}
 function usd(n){return '$'+Math.round(n).toLocaleString();}
 
@@ -5673,7 +5671,7 @@ function _stockScheduleRepaint(){
 }
 function stockSeedQuoteOne(sym){
   if(!_stockKeyOk())return;
-  fetch('https://finnhub.io/api/v1/quote?symbol='+sym+'&token='+FINNHUB_KEY).then(function(r){return r.json();}).then(function(j){
+  MarketData.quote(sym).then(function(j){
     if(j&&j.c){_stockState[sym]={price:j.c,prevClose:j.pc||j.c,pct:(j.dp!=null?j.dp:(j.pc?(j.c-j.pc)/j.pc*100:0))};renderStockTicker();stockCacheSave();}
   }).catch(function(){});
 }
@@ -5726,22 +5724,6 @@ function saveClients(c){localStorage.setItem('fp_clients',JSON.stringify(c));}
 /*__BEN_SEED_START__*/
 const BEN_SEED = null;   // shared copy: no built-in plan
 /*__BEN_SEED_END__*/
-function upsertSeedClient(seed){
-  if(!seed||!seed.state)return null;
-  const clients=getClients();
-  let id=Object.keys(clients).find(k=>clients[k].name===seed.name)||'c_me';
-  const existing=clients[id];
-  const incoming=seed.syncedAt||'';
-  const stored=(existing&&existing.syncedAt)||'';
-  if(!existing){clients[id]={name:seed.name,state:seed.state,syncedAt:incoming};saveClients(clients);}
-  else if(incoming>stored){
-    const fields=(Array.isArray(seed.syncFields)&&seed.syncFields.length)?seed.syncFields:['tsp','a_tsp','liq','a_brk'];
-    const merged=Object.assign({},existing.state);
-    fields.forEach(f=>{if(seed.state[f]!==undefined)merged[f]=seed.state[f];});
-    clients[id]={name:seed.name,state:merged,syncedAt:incoming};saveClients(clients);
-  }
-  return id;
-}
 function importSyncJson(evt){
   const file=evt.target.files[0];if(!file)return;
   const reader=new FileReader();
@@ -5985,28 +5967,7 @@ function applyState(s){
   applyDobToAge(); // birthday (if set) wins over stored age, and refreshes the age label
 }
 
-function createClient(){
-  const name=((el('new-client-name')?.value||'').trim())||'New Client';
-  const id='c_'+Date.now();
-  const clients=getClients();
-  clients[id]={name,state:gatherState()};
-  saveClients(clients);
-  currentClientId=id;
-  var _nc=el('new-client-name');if(_nc)_nc.value='';
-  refreshClientSelect();
-  var _cs=el('client-select');if(_cs)_cs.value=id;
-  set('client-display',name);
-  toast('Client "'+name+'" created');
-}
 
-function saveClient(){
-  if(!currentClientId){toast('Select or create a client first','var(--red)');return;}
-  const clients=getClients();
-  if(!clients[currentClientId]){toast('Client not found','var(--red)');return;}
-  clients[currentClientId].state=gatherState();
-  saveClients(clients);
-  toast('Saved: '+clients[currentClientId].name);
-}
 
 function loadClient(id,quiet){
   if(!id)return;
@@ -6023,18 +5984,6 @@ function loadClient(id,quiet){
   if(!quiet)toast('Loaded: '+c.name);
 }
 
-function deleteClient(){
-  if(!currentClientId){toast('No client selected','var(--red)');return;}
-  const clients=getClients();
-  const name=clients[currentClientId]?.name||'client';
-  if(!confirm('Delete "'+name+'"? This cannot be undone.'))return;
-  delete clients[currentClientId];
-  saveClients(clients);
-  currentClientId=null;
-  set('client-display','New Client');
-  refreshClientSelect();
-  toast('Deleted: '+name,'var(--red)');
-}
 
 function refreshClientSelect(){
   const sel=el('client-select');
@@ -6146,7 +6095,7 @@ function importXlsx(evt){
           const e=el(elId);if(!e)return;
           let v=map[field];
           // Convert percent fields stored as decimals
-          if(['ret','swr','mort_rate'].includes(field)&&parseFloat(v)<1)v=parseFloat(v)*100;
+          if(['ret','swr','mort_rate'].includes(field)&&parseFloat(v)<1)v=Math.round(parseFloat(v)*1e8)/1e6;
           e.value=v;count++;
         }
       });
@@ -7270,7 +7219,7 @@ function _spPut(st,recs){return _spOpen().then(function(d){return new Promise(fu
 function _spDel(st,keys){return _spOpen().then(function(d){return new Promise(function(res,rej){const t=d.transaction(st,'readwrite'),o=t.objectStore(st);keys.forEach(function(k){o.delete(k);});t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};});});}
 const SP={loaded:false,err:'',tx:[],stmts:[],meta:{merch:{},tx:{},cls:{},cut:{pct:20,off:{}}},ui:{range:'all',who:'all',open:null,merch:null}};
 function _spLoad(){return Promise.all([_spAll('stmts'),_spAll('tx'),_spAll('meta')]).then(function(r){SP.stmts=r[0];SP.tx=r[1];const m=(r[2].find(function(x){return x.k==='rules';})||{}).v||{};
-  SP.meta=Object.assign({merch:{},tx:{},cls:{},cut:{pct:20,off:{}}},m);SP.meta.cut=Object.assign({pct:20,off:{}},SP.meta.cut||{});SP.loaded=true;SP.err='';}).catch(function(e){SP.loaded=true;SP.err=e&&e.message||String(e);});}
+  SP.meta=Object.assign({merch:{},tx:{},cls:{},cut:{pct:20,off:{}}},m);SP.meta.cut=Object.assign({pct:20,off:{}},SP.meta.cut||{});SP.priorAt=((r[2].find(function(x){return x.k==='prerestore';})||{}).v||{}).savedAt||0;SP.loaded=true;SP.err='';}).catch(function(e){SP.loaded=true;SP.err=e&&e.message||String(e);});}
 function _spSaveMeta(){return _spPut('meta',[{k:'rules',v:SP.meta}]).catch(function(){});}
 // ── merchants and categories ──
 const SP_CATS=[['groc','Groceries','#5cb85c','ess'],['dining','Dining & takeout','#e8896b','disc'],['fuel','Fuel','#e0a83e','ess'],['auto','Auto & transport','#7f9cf5','ess'],['util','Utilities','#4b9fe1','fixed'],
@@ -7343,7 +7292,7 @@ function spSet(k,v){SP.ui[k]=v;if(k!=='open'&&k!=='merch'){SP.ui.open=null;SP.ui
 function renderSpending(){const host=el('sp-v2');if(!host)return;
   if(!SP.loaded){host.innerHTML='<div class="pv-mut" style="padding:2rem">Loading your statements…</div>';_spLoad().then(renderSpending);return;}
   const head=function(sub){return '<div class="pv-top"><div><div class="pv-eye">Spending</div><div class="pv-mut">'+sub+'</div></div><div class="pv-btns"><button type="button" class="btn pv-pri" data-tf="spImpOpen">'+icon('upload')+'<span>Import statements</span></button>'+
-    (SP.stmts.length?'<button type="button" class="btn" data-tf="spExport">'+icon('download')+'<span>Export</span></button>':'')+'<label class="btn" style="cursor:pointer">'+icon('archive')+'<span>Restore</span><input type="file" accept=".json,application/json" style="display:none" data-tf="spRestore" data-tf-on="change"></label></div></div>';};
+    (SP.stmts.length?'<button type="button" class="btn" data-tf="spExport">'+icon('download')+'<span>Export</span></button>':'')+'<label class="btn" style="cursor:pointer">'+icon('archive')+'<span>Restore</span><input type="file" accept=".json,application/json" style="display:none" data-tf="spRestore" data-tf-on="change"></label>'+(SP.priorAt?'<button type="button" class="btn" data-tf="spUndoRestore" title="Put back the spending data you had before the last restore">Undo restore</button>':'')+'</div></div>';};
   if(SP.err){host.innerHTML=head('')+'<div class="pv-card" style="color:var(--red)">'+_esc(SP.err)+'</div>';return;}
   if(!SP.stmts.length){host.innerHTML=head('Where the money goes, from your card statements')+'<div class="pv-card pv-welcome"><div class="pv-big" style="font-size:clamp(26px,7vw,40px);white-space:normal;overflow-wrap:anywhere">Drop in your statements</div><p class="pv-mut" style="max-width:640px">Upload the PDF statements exactly as your card company issues them. Each one is read here in your browser, checked against its own printed totals, and then broken down by category, business and cardholder. Card payments aren’t counted as spending; refunds come off the business they came from. American Express and Navy Federal are supported.</p><button type="button" class="btn pv-pri" data-tf="spImpOpen">'+icon('upload')+'<span>Import statements</span></button></div>';return;}
   const T=_spFilt(),tot=T.reduce(function(s,t){return s+t.amt;},0),pm=_spPerMonth(T),cats=_spByCat(T),mer=_spByMerch(T),rec=_spRecurring(T),days=_spDays()||1,f=pm/(tot||1);
@@ -7406,8 +7355,60 @@ function spDelStmt(id){const s=SP.stmts.find(function(x){return x.id===id;});if(
   Promise.all([_spDel('stmts',[id]),_spDel('tx',ids)]).then(function(){SP.stmts=SP.stmts.filter(function(x){return x.id!==id;});SP.tx=SP.tx.filter(function(t){return t.stmt!==id;});renderSpending();});},'Remove statement?','Yes, remove');}
 function spExport(){const d={app:'telemetry-financial-spending',v:1,exportedAt:new Date().toISOString(),stmts:SP.stmts,tx:SP.tx.map(function(t){const o=Object.assign({},t);delete o.m;delete o.ac;return o;}),meta:SP.meta};
   const b=new Blob([JSON.stringify(d)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='telemetry-2.0-spending-'+_pfToday()+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
-function spRestore(f){if(!f)return;const r=new FileReader();r.onload=function(){try{const d=JSON.parse(r.result);if(!d||d.app!=='telemetry-financial-spending'||!Array.isArray(d.tx))throw new Error('not a spending file');
-  Promise.all([_spPut('stmts',d.stmts||[]),_spPut('tx',d.tx),_spPut('meta',[{k:'rules',v:d.meta||{}}])]).then(function(){SP.loaded=false;renderSpending();toast('Restored '+(d.stmts||[]).length+' statements','var(--green)');});}catch(e){toast('That file isn’t a Telemetry spending export','var(--red)');}};r.readAsText(f);}
+// Spending restore (audit Phase 4a): checks the file, shows what it will do (statements are added or updated
+// by id; your category rules are replaced by the file's), asks first, and keeps a snapshot for "Undo restore".
+function _spValidate(d){
+  if(!d||typeof d!=='object'||Array.isArray(d)||d.app!=='telemetry-financial-spending')return 'this is not a Telemetry spending export';
+  if(!Array.isArray(d.tx))return 'it has no transaction list';
+  if(d.stmts!=null&&!Array.isArray(d.stmts))return 'its statement list is damaged';
+  if(d.meta!=null&&(typeof d.meta!=='object'||Array.isArray(d.meta)))return 'its category rules are damaged';
+  if(d.tx.length>200000||(d.stmts||[]).length>5000)return 'it is far larger than a spending export should be';
+  const bad=_bkBadKeys(d,0);if(bad)return 'this file '+bad;
+  for(let i=0;i<d.tx.length;i++){const t=d.tx[i];
+    if(!t||typeof t!=='object'||(typeof t.id!=='string'&&typeof t.id!=='number')||typeof t.d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(t.d)||typeof t.amt!=='number'||!isFinite(t.amt))return 'transaction '+(i+1)+' is damaged';}
+  const st=d.stmts||[];
+  for(let i=0;i<st.length;i++){const s=st[i];if(!s||typeof s!=='object'||typeof s.id!=='string')return 'statement '+(i+1)+' is damaged';}
+  return '';
+}
+function _spRange(tx){let a='',b='';tx.forEach(function(t){if(!a||t.d<a)a=t.d;if(!b||t.d>b)b=t.d;});return a?(_bkWhen(a+'T00:00:00')+' to '+_bkWhen(b+'T00:00:00')):'no dates';}
+function spRestore(f){if(!f)return;
+  if(f.size>50*1024*1024){toast('Restore refused: that file is too large to be a spending export','var(--red)');return;}
+  const r=new FileReader();r.onload=function(){
+    let d;try{d=JSON.parse(r.result);}catch(e){toast('That file isn’t a Telemetry spending export','var(--red)');return;}
+    const why=_spValidate(d);if(why){toast('Restore refused: '+why,'var(--red)');return;}
+    if(!SP.stmts.length&&!SP.tx.length){_spDoRestore(d,false);return;}
+    window._spPending=d;
+    const have={};SP.stmts.forEach(function(s){have[s.id]=1;});
+    const st=d.stmts||[],nNew=st.filter(function(s){return !have[s.id];}).length;
+    openInfoModal('Restore spending data?',
+      '<div style="font-size:.8rem;line-height:1.5"><div style="color:var(--muted);margin-bottom:.4rem;overflow-wrap:anywhere">'+_esc(f.name)+'</div>'+
+      '<div>'+st.length+' statement'+(st.length===1?'':'s')+' and '+d.tx.length+' transaction'+(d.tx.length===1?'':'s')+' ('+_esc(_spRange(d.tx))+').</div>'+
+      '<ul style="margin:.5rem 0 .7rem 1rem;padding:0"><li>'+nNew+' new statement'+(nNew===1?'':'s')+' are added; '+(st.length-nNew)+' you already have are updated from the file.</li>'+
+      '<li>Your category choices and kinds are replaced by the ones in the file.</li></ul>'+
+      '<div style="margin-bottom:.9rem">A copy of your current spending data is kept, and <b>Undo restore</b> on the Spending tab brings it back.</div>'+
+      '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button class="btn" type="button" data-tf="spRestoreCancel">Cancel</button><button class="btn primary" type="button" id="sp-restore-go" data-tf="spRestoreGo">Restore</button></div></div>');
+  };r.readAsText(f);}
+function _spDoRestore(d,keep){
+  const snap=keep?{savedAt:Date.now(),data:{stmts:SP.stmts,tx:SP.tx,meta:SP.meta}}:null;
+  const meta=[{k:'rules',v:d.meta||{}}];if(snap)meta.push({k:'prerestore',v:snap});
+  return Promise.all([_spPut('stmts',d.stmts||[]),_spPut('tx',d.tx),_spPut('meta',meta)])
+    .then(function(){SP.loaded=false;renderSpending();toast('Restored '+(d.stmts||[]).length+' statement'+((d.stmts||[]).length===1?'':'s')+(snap?'. Undo restore is on the Spending tab':''),'var(--green)');})
+    .catch(function(e){toast('Restore failed: '+(e&&e.message||e),'var(--red)');});
+}
+function _spRestoreGo(){const d=window._spPending;window._spPending=null;const ov=el('info-overlay');if(ov)ov.classList.remove('open');if(d)_spDoRestore(d,true);}
+function spUndoRestore(){
+  _spAll('meta').then(function(m){const p=(m.find(function(x){return x.k==='prerestore';})||{}).v;
+    if(!p||!p.data){toast('There is no spending restore to undo','var(--red)');return;}
+    confirmDelete('This puts your spending data back the way it was before the last restore ('+_bkWhen(p.savedAt)+').',function(){
+      Promise.all([_spAll('stmts'),_spAll('tx')]).then(function(cur){
+        return _spDel('stmts',cur[0].map(function(x){return x.id;})).then(function(){return _spDel('tx',cur[1].map(function(x){return x.id;}));})
+          .then(function(){return Promise.all([_spPut('stmts',p.data.stmts||[]),_spPut('tx',p.data.tx||[]),_spPut('meta',[{k:'rules',v:p.data.meta||{}}])]);})
+          .then(function(){return _spDel('meta',['prerestore']);});
+      }).then(function(){SP.loaded=false;renderSpending();toast('Spending data put back','var(--green)');})
+        .catch(function(e){toast('Undo failed: '+(e&&e.message||e),'var(--red)');});
+    },'Undo spending restore?','Undo restore');
+  });
+}
 // ── statement import dialog ──
 let _spImp=null;
 function spImpOpen(){_spImp={files:[],busy:false};let ov=el('sp-imp-overlay');if(!ov){ov=document.createElement('div');ov.id='sp-imp-overlay';ov.className='modal-overlay';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-labelledby','sp-imp-title');document.body.appendChild(ov);
@@ -7460,7 +7461,10 @@ const TF_ACT={
   spImpCommit:function(){spImpCommit();},
   pfImpUndo:function(d){pfImpUndo(/^\d+$/.test(d.a)?Number(d.a):d.a,d.b);},
   bkCancel:function(){const ov=el('info-overlay');if(ov)ov.classList.remove('open');window._bkPending=null;},
-  bkConfirm:function(){_bkConfirm();}
+  bkConfirm:function(){_bkConfirm();},
+  spRestoreGo:function(){_spRestoreGo();},
+  spRestoreCancel:function(){const ov=el('info-overlay');if(ov)ov.classList.remove('open');window._spPending=null;},
+  spUndoRestore:function(){spUndoRestore();}
 };
 ['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(e){
   const t=e.target&&e.target.closest?e.target.closest('[data-tf]'):null;if(!t)return;
@@ -8311,7 +8315,7 @@ function _uvYears(D){
 }
 
 // ── insights ──
-function _uvRuns(R){const out=[];let s=null;R.forEach(function(r,i){if(r.net<-0.5){if(s===null)s=i;}else if(s!==null){out.push([s,i-1]);s=null;}});if(s!==null)out.push([s,R.length-1]);return out;}
+function _uvRuns(R){return _bvRuns(R);}
 function _uvInsights(D){
   const out=[],today=_pfTodayISO();
   // 1) a logged decision coming up for review
@@ -8686,8 +8690,7 @@ const _MR_COL=['var(--blue)','var(--accent)','var(--green)'];
 function _mrUI(){const d={chart:'date'};const t=(typeof tabUI!=='undefined'&&tabUI&&tabUI.mr)||{};return Object.assign(d,t);}
 function mrSet(k,v){if(typeof tabUI==='undefined'||!tabUI)return;tabUI.mr=Object.assign({},tabUI.mr||{});tabUI.mr[k]=v;if(typeof scheduleAutoSave==='function')scheduleAutoSave();renderMilretV2();}
 function mrQueue(){if(_mrQ)return;_mrQ=true;setTimeout(function(){_mrQ=false;try{renderMilretV2();}catch(e){console.error(e);}},0);}
-function _mrMon(d){return d?d.toLocaleDateString('en-US',{month:'short',year:'numeric'}):'—';}
-function _mrMonS(d){return d?d.toLocaleDateString('en-US',{month:'short'})+' ’'+String(d.getFullYear()).slice(2):'—';}
+function _mrMon(d){return _uvMon(d);}
 function _mrYm(ym){const m=/^(\d{4})-(\d{2})$/.exec(ym||'');return m?new Date(+m[1],+m[2]-1,1):null;}
 function _mrYrs(n){n=Math.round(n*10)/10;const w=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];return (n%1===0&&n<=10?w[n]:String(n))+' more year'+(n===1?'':'s');}
 function mrInit(){
@@ -9828,7 +9831,7 @@ function _dvDays(a,b){const x=new Date(a.getFullYear(),a.getMonth(),a.getDate())
 function _dvDeadTxt(po,de){const d=_dvDays(po,de);return d>0?d+' day'+(d===1?'':'s')+' before the promo ends':d===0?'on the promo’s last day':(-d)+' day'+(d===-1?'':'s')+' after the promo ends';}
 function _dvMonths(a,b){return Math.round(((b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth())+(b.getDate()-a.getDate())/30));}
 function _dvTypeLbl(d){const t=(typeof debtTypes!=='undefined'?debtTypes:[]).find(function(x){return x.value===d.type;});var l=t?t.label:String(d.type||'Debt');return l.charAt(0).toUpperCase()+l.slice(1);}
-function _dvTxt(id){const e=el(id);return e?String(e.textContent||'').trim():'';}
+function _dvTxt(id){return _tlT(id);}
 function dvInit(){
   const mv=function(node,slot){const s=el(slot);if(node&&s&&!s.contains(node))s.appendChild(node);};
   const L=el('dt-legacy');if(!L)return;
@@ -10276,39 +10279,6 @@ function pfValueSeries(){
   var _now=new Date();_now.setHours(23,59,59,999);
   return Object.keys(merged).sort().map(function(d){return {d:new Date(d+'T00:00:00'),v:Math.round(merged[d])};}).filter(function(pp){return isFinite(pp.v)&&!isNaN(pp.d.getTime())&&pp.d<=_now;});
 }
-function renderPfValueChart(){
-  var wrap=el('pf-value-chart-wrap');if(!wrap)return;
-  var head='<div class="panel-header" style="display:flex;align-items:center"><div class="dot" style="background:var(--accent)"></div>Value Over Time';
-  var pts=pfValueSeries();
-  if(pts.length<2){wrap.innerHTML='<div class="panel">'+head+'</div><div class="panel-body" style="font-size:.6rem;color:var(--muted);line-height:1.6">Your value-over-time chart builds as prices sync — one point per day. Hit <b>Refresh Prices</b> above, or <b>Load past data</b> under Price History, to backfill from recent daily closes.</div></div>';return;}
-  var vals=pts.map(function(pp){return pp.v;}),n=pts.length;
-  var W=600,H=190,PL=52,PR=10,PT=12,PB=22,base=H-PB;
-  var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),pd=(mx-mn)*0.12||1;mn=Math.max(0,mn-pd);mx=mx+pd;
-  var X=function(i){return PL+(i/(n-1))*(W-PL-PR);},Y=function(v){return PT+(1-(v-mn)/((mx-mn)||1))*(H-PT-PB);};
-  var rmn=Math.min.apply(null,vals),rmx=Math.max.apply(null,vals);
-  var piv=_cdPivots(vals,Math.max(1,(rmx-rmn)*0.10)),leg=_cdLegColors(piv);
-  var overall=leg.length?leg[leg.length-1]:'neutral',ocol=_cdColOf(overall);
-  var grid='',g,gv,gy;for(g=0;g<=3;g++){gv=mn+(mx-mn)*g/3;gy=Y(gv).toFixed(1);grid+='<line x1="'+PL+'" y1="'+gy+'" x2="'+(W-PR)+'" y2="'+gy+'" stroke="var(--border)" stroke-width="1"/><text x="'+(PL-5)+'" y="'+(parseFloat(gy)+3).toFixed(1)+'" text-anchor="end" font-size="8" fill="var(--muted)" font-family="DM Mono,monospace">'+_cdFmtK(gv)+'</text>';}
-  var span=(pts[n-1].d-pts[0].d)/86400000,nLab=Math.min(5,n),xl='',k,ix,dt,lab;
-  for(k=0;k<nLab;k++){ix=Math.round(k/((nLab-1)||1)*(n-1));dt=pts[ix].d;lab=span>420?dt.toLocaleDateString('en-US',{month:'short',year:'2-digit'}):dt.toLocaleDateString('en-US',{month:'short',day:'numeric'});xl+='<text x="'+X(ix).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="8" fill="var(--muted)" font-family="DM Mono,monospace">'+lab+'</text>';}
-  var bodyS='',lk,a,b,lc,seg,lj;
-  for(lk=1;lk<piv.length;lk++){a=piv[lk-1].i;b=piv[lk].i;lc=_cdColOf(leg[lk-1]);
-    seg='M'+X(a).toFixed(1)+','+base+' L'+X(a).toFixed(1)+','+Y(vals[a]).toFixed(1);
-    for(lj=a+1;lj<=b;lj++)seg+=' L'+X(lj).toFixed(1)+','+Y(vals[lj]).toFixed(1);
-    seg+=' L'+X(b).toFixed(1)+','+base+' Z';bodyS+='<path d="'+seg+'" fill="'+lc+'" fill-opacity="0.11"/>';
-    seg='M'+X(a).toFixed(1)+','+Y(vals[a]).toFixed(1);for(lj=a+1;lj<=b;lj++)seg+=' L'+X(lj).toFixed(1)+','+Y(vals[lj]).toFixed(1);
-    bodyS+='<path d="'+seg+'" fill="none" stroke="'+lc+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-  }
-  var tlbl=overall==='up'?'▲ Uptrend':overall==='down'?'▼ Downtrend':'◆ Sideways';
-  var ch=vals[n-1]-vals[0];
-  var svg='<svg id="pf-vc-svg" width="100%" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="display:block">'+grid+xl+bodyS+'<circle cx="'+X(n-1).toFixed(1)+'" cy="'+Y(vals[n-1]).toFixed(1)+'" r="3" fill="'+ocol+'"/><line id="pf-vc-cross" x1="0" y1="'+PT+'" x2="0" y2="'+base+'" stroke="var(--text)" stroke-width="1" opacity="0"/></svg>';
-  wrap.innerHTML='<div class="panel">'+head+' <span style="margin-left:8px;font-size:.56rem;font-weight:700;padding:2px 8px;border-radius:20px;background:'+ocol+'22;color:'+ocol+'">'+tlbl+'</span><span style="margin-left:auto;font-size:.62rem;color:'+(ch>=0?'var(--green)':'var(--red)')+'">'+(ch>=0?'+':'')+fmtF(ch)+' shown</span></div><div class="panel-body" style="position:relative;padding-top:.5rem">'+svg+'<div id="pf-vc-tip" style="position:absolute;pointer-events:none;opacity:0;transition:opacity .1s;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:4px 7px;font-size:.6rem;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.2)"></div></div></div>';
-  var svgEl=el('pf-vc-svg'),cross=el('pf-vc-cross'),tip=el('pf-vc-tip');
-  if(svgEl&&cross&&tip){var boxEl=svgEl.parentElement;
-    svgEl.onmousemove=function(e){var r=svgEl.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,i=Math.round((px-PL)/((W-PL-PR))*(n-1));i=Math.max(0,Math.min(n-1,i));var x=X(i),y=Y(vals[i]);cross.setAttribute('x1',x);cross.setAttribute('x2',x);cross.setAttribute('opacity','0.35');tip.style.opacity=1;tip.innerHTML='<div style="color:var(--muted);font-size:.54rem">'+pts[i].d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+'</div><div style="font-weight:700;color:'+ocol+'">'+fmtF(vals[i])+'</div>';var lx=(x/W)*boxEl.clientWidth+10;if(lx>boxEl.clientWidth-92)lx-=104;tip.style.left=lx+'px';tip.style.top=Math.max(0,(y/H)*boxEl.clientHeight-30)+'px';};
-    svgEl.onmouseleave=function(){tip.style.opacity=0;cross.setAttribute('opacity','0');};
-  }
-}
 function renderPfAccounts(){
   const host=el('pf-accounts');if(!host)return;
   if(!portfolio.length){host.innerHTML='<div class="panel"><div class="panel-body" style="text-align:center;color:var(--muted);font-size:.7rem;padding:1.6rem">No investment accounts yet — add one above to start tracking holdings.</div></div>';const _pa=el('pf-analytics');if(_pa)_pa.innerHTML='';return;}
@@ -10365,10 +10335,12 @@ function renderPfAccounts(){
 // (cached otherwise) into localStorage 'pf_market_cache', separate from client state.
 const MarketData=(function(){
   const CACHE_KEY='pf_market_cache';
+  // One Finnhub quote request for the whole app: portfolio refresh, live polling and the ticker strip.
+  // A 429 (rate limit) rejects with e.limited so every caller backs off the same way.
+  function quote(sym){return fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(sym)+'&token='+FINNHUB_KEY).then(function(r){if(r.status===429){const e=new Error('429');e.limited=true;throw e;}return r.json();});}
   const providers={
     finnhub:function(sym){
-      return fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(sym)+'&token='+FINNHUB_KEY)
-        .then(function(r){return r.json();})
+      return quote(sym)
         .then(function(j){ if(j&&typeof j.c==='number'&&j.c>0)return {price:j.c,prevClose:(j.pc||j.c)}; throw new Error('no quote for '+sym); });
     }
     // To add a provider: providers.alphavantage=function(sym){ return fetch('https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol='+sym+'&apikey='+KEY).then(...).then(j=>({price,prevClose})); };
@@ -10408,7 +10380,7 @@ const MarketData=(function(){
   // asOf is the quote's own time (Finnhub t), so a closed market shows the last trade time, not the fetch time.
   function live(tks){ const c=load();if(!c.byTicker)c.byTicker={};tks=(tks||[]).filter(Boolean);if(!tks.length)return Promise.resolve({ok:0,total:0,limited:false});
     let limited=false;
-    return Promise.allSettled(tks.map(function(t){return fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(t)+'&token='+FINNHUB_KEY).then(function(r){if(r.status===429){limited=true;throw new Error('429');}return r.json();})
+    return Promise.allSettled(tks.map(function(t){return quote(t).catch(function(e){if(e&&e.limited)limited=true;throw e;})
         .then(function(j){if(j&&typeof j.c==='number'&&j.c>0){_pxPut(c,t,{price:j.c,prevClose:(j.pc||j.c),asOf:(j.t>0?new Date(j.t*1000):new Date()).toISOString()});return 1;}throw new Error('no quote for '+t);});}))
       .then(function(res){const ok=res.filter(function(r){return r.status==='fulfilled';}).length;if(ok>0){c.lastSuccess=new Date().toISOString();recordHistory(c);}save(c);apply(c);return {ok:ok,total:tks.length,limited:limited};});
   }
@@ -10424,7 +10396,7 @@ const MarketData=(function(){
           .then(function(){ recordHistory(c); save(c); apply(c); return {ok:ok,total:tks.length}; });
       });
   }
-  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers, held:function(){return load().held||{};}, acceptHeld:acceptHeld, _gate:_pxPut, _hist:_histSane};
+  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers, held:function(){return load().held||{};}, acceptHeld:acceptHeld, quote:quote, _gate:_pxPut, _hist:_histSane};
 })();
 // ===== Live prices during market hours (R7e) =====
 // While the US market is open (NYSE hours and holidays, Eastern time) the app polls quotes for every
@@ -10493,7 +10465,6 @@ function _pvPxCell(o){
   return '<div class="pv-num pv-r"'+(stale?' style="color:var(--orange)" title="Price is behind — refresh prices"':'')+'>'+_pvM(px)+'<small'+(stale?' style="color:var(--orange)"':'')+'>'+lbl+'</small>'+_pvHeldTag(h)+'</div>';}
 (function(){if(typeof window==='undefined'||window._pvLiveT)return;window._pvLiveT=setInterval(function(){try{if(_pvLiveDue())pvLivePoll();}catch(e){}},15000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){try{if(_pvLiveDue())pvLivePoll();}catch(e){}}});})();
-function _pfFmtUpdated(iso){ if(!iso)return ''; const d=new Date(iso); if(isNaN(d.getTime()))return ''; return 'Updated '+d.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})+' • '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
 function pfRefreshPrices(){
   const btn=el('pf-refresh-btn'); if(btn){btn.disabled=true;btn.innerHTML=icon('refresh')+'<span>Syncing…</span>';}
   if(typeof toast==='function')toast('Fetching market prices…','var(--accent)');
@@ -11016,7 +10987,7 @@ function _tspIngestDom(){
 }
 // ── Rebalance / interfund transfer ──
 let _tr=null; // {date, px:{k:price}, pxDate, how, to:{k:%}, funds:[k]}
-function _trToday(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
+function _trToday(){return _avToday();}
 // ===== TSP balance history — one-time import of past balances + a point saved each month =====
 let tspBalHist=[];   // ascending by date: {d:'YYYY-MM-DD', v:number, src:'import'|'auto'}
 let _th={range:'all',parsed:null};
@@ -13076,9 +13047,8 @@ const PB_FT=[['cash','Cash','From an account, or save up first'],['loan','Instal
 const PB_FT_LBL={mortgage:'Mortgage',cash:'Cash',loan:'Installment loan',intro:'0% intro APR card',deferred:'Deferred interest',bnpl:'Buy now, pay later',lease:'Lease'};
 const PB_OWN_DEFAULTS={house:[],vehicle:[['Insurance change',0,60],['Maintenance',0,60],['Fuel / charging',0,60]],home:[['Extended warranty',0,36]],electronics:[['Protection plan',0,24]],furniture:[],travel:[],medical:[],education:[],gift:[],other:[]};
 function _pbN(x){const v=parseFloat(x);return isFinite(v)?v:0;}
-function _pbMo(d){return d?d.toLocaleDateString('en-US',{month:'short',year:'numeric'}):'—';}
+function _pbMo(d){return _uvMon(d);}
 function _pbDay(d){return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—';}
-function _pbISO(d){return _pfISO(d);}
 function _pbMonthISO(d,last){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+(last?'-31':'-01');}
 function _pbIsV2(p){return !!(p&&p.v===2&&p.fin&&p.price);}
 function _pbDebtLike(t){return t==='mortgage'||t==='loan'||t==='intro'||t==='deferred'||t==='bnpl';}
@@ -13480,12 +13450,6 @@ function editPurchase(id){
   const n=el('pb-f-name');if(n)n.focus({preventScroll:true});
 }
 // Older entry points kept for compatibility (presets, Excel import, the vehicle compare tool push records directly).
-function addPreset(name,amount,year,type){
-  if(type==='income'){wfLoad({name:name,amount:amount,date:_pNextMonthISO()});return;}
-  const cat=/vehicle/i.test(name)?'vehicle':/home/i.test(name)?'home':/vacation/i.test(name)?'travel':/gift/i.test(name)?'gift':'other';
-  _PB=_pbBlank(cat);_PB.name=name;_PB.price=String(amount||'');if(type==='recurring')_PB.repeat=true;renderPurchaseBuilder();
-}
-function addPurchase(){pbSave(false);}
 
 // ── Windfalls: their own small card ──
 var _WF={editId:null,name:'',amount:'',date:'',taxable:false,dest:'brk'};
@@ -13694,21 +13658,6 @@ function renderFireWhy(P){
       S.map(x=>'<div style="border:1px solid var(--border);border-radius:10px;padding:.45rem .6rem;'+(x.m===1?'background:var(--surface2)':'')+'"><div style="font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">'+(x.m===1?'As planned':'+'+Math.round((x.m-1)*100)+'% spending')+'</div><div style="font-family:\'DM Mono\',monospace;font-size:.78rem;margin-top:.15rem">'+_fyLbl(x.when)+'</div><div style="font-size:.52rem;color:var(--muted)">FIRE number '+f0(x.need)+' · covers '+Math.round(x.cov)+'%</div></div>').join('')+'</div>':'')+
   '</div>';
 }
-function _pFireYearFor_legacy(list){
-  const ret=val('f-ret')/100||0.07, ann=val('f-contrib')*12, tsp0=val('f-tsp'), liq0=val('f-liq');
-  const swr=val('f-swr')/100||0.04, retire=val('f-retire'), fireNum=swr>0?retire/swr:0;
-  if(fireNum<=0)return null;
-  const map={};
-  (list||[]).forEach(p=>{ if(p.approved)return; (map[p.year]=map[p.year]||[]).push(p);
-    if(p.type==='recurring'){for(let y=p.year+1;y<=CY+40;y++){(map[y]=map[y]||[]).push(p);}} });
-  let tsp=tsp0,liq=liq0;
-  for(let i=1;i<=40;i++){ const yr=CY+i; tsp*=(1+ret); liq=liq*(1+ret)+ann;
-    (map[yr]||[]).forEach(p=>{ liq += (p.type==='income'?p.amount:-p.amount); });
-    liq=Math.max(0,liq);
-    if(tsp+liq>=fireNum)return yr;
-  }
-  return null;
-}
 // Plain-English affordability verdict for one expense purchase: its marginal effect on
 // the FIRE date + its monthly cash bite vs current free cash, so the answer is one glance
 // instead of add→approve→check-budget→check-FIRE across three tabs.
@@ -13807,7 +13756,6 @@ function ppFixExtra(add){
   r.dispatchEvent(new Event('input',{bubbles:true}));
   _ppRefreshAll('Added '+fmtF(add)+'/mo toward debt');
 }
-function ppFixYear(id,y){const p=purchases.find(x=>x.id===id);if(!p)return;p.year=y;p.date=y+'-01-01';_ppRefreshAll('Moved “'+(p.name||'Purchase')+'” to '+y);}
 function ppFixDate(id,iso){const p=purchases.find(x=>x.id===id);if(!p)return;p.date=iso;_pSync(p);_ppRefreshAll('Moved “'+(p.name||'Purchase')+'” to '+_pDateLbl(p));}
 function ppFixDown(id,d){const p=purchases.find(x=>x.id===id);if(!p)return;p.bsMode='lumpfin';p.bsDown=d;_ppRefreshAll('Set a '+fmtF(d)+' down payment on “'+(p.name||'Purchase')+'”');}
 function _rippleHTML(rp){
@@ -14828,7 +14776,6 @@ let _mcScenario='base';
 function setScenario(s){_mcScenario=s;['base','bull','bear','flat'].forEach(k=>{el('sc-'+k)?.classList.toggle('active',k===s);});runMonteCarlo();}
 
 // ===== Financial Health diagnostics (Dashboard strip + budget split) =======
-function _sumIds(ids){let s=0;ids.forEach(function(i){s+=val(i)||0;});return s;}
 function renderHealthStrip(){
   const strip=el('health-strip');
   // savings rate (all-in): every wealth-building dollar over (take-home + pre-tax contributions added back)
@@ -14909,10 +14856,6 @@ function _cdFmtK(n){var a=Math.abs(+n||0);if(a>=1e6)return '$'+((+n)/1e6).toFixe
 function _cdTxt(id){var e=el(id);return e?(e.textContent||'').trim():'';}
 function _cdGo(tab){if(typeof switchTab==='function')switchTab(tab);}
 function _cdTip(){var t=el('cmd-tt');if(!t){t=document.createElement('div');t.id='cmd-tt';document.body.appendChild(t);}return t;}
-function _cdShowTip(e,c){var t=_cdTip();if(!c.feeders){t.style.opacity=0;return;}
-  t.innerHTML='<div class="h">Feeds “'+c.label+'”</div>'+c.feeders.map(function(f){return '<div class="r"><span class="n">'+f.n+'</span><span class="v" style="color:'+(f.c||'var(--text)')+'">'+f.v+'</span></div>';}).join('')+
-    '<div class="r tot"><span class="n">= '+(c.eqlabel||c.label)+'</span><span class="v">'+c.value+'</span></div>';
-  t.style.opacity=1;_cdPlace(e,t);}
 function _cdPlace(e,t){var w=t.offsetWidth,h=t.offsetHeight,x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;t.style.left=x+'px';t.style.top=y+'px';}
 function _cdMini(segs,legend){var tot=segs.reduce(function(a,s){return a+s.v;},0)||1;
   return '<div class="cd-mini"><div class="track">'+segs.map(function(s){return '<i style="width:'+(s.v/tot*100).toFixed(1)+'%;background:'+s.c+'"></i>';}).join('')+'</div>'+
@@ -14927,16 +14870,6 @@ function _cdCard(c){
   b.onmouseleave=function(){_cdTip().style.opacity=0;};
   b.onfocus=function(){var r=b.getBoundingClientRect();_cdShowTip({clientX:r.right,clientY:r.bottom},c);};b.onblur=function(){_cdTip().style.opacity=0;};
   return b;}
-function _cdExpenseMini(){
-  try{var g=window._bsData&&window._bsData.expenseGroups;if(!g)return '';
-    var arr=Array.isArray(g)?g.map(function(x){return {n:(x.label||x.name||x.cat||''),v:(+(x.value||x.amount||x.amt||x.total)||0)};}):Object.keys(g).map(function(k){return {n:k,v:+g[k]||0};});
-    arr=arr.filter(function(x){return x.v>0;}).sort(function(a,b){return b.v-a.v;});if(arr.length<2)return '';
-    var tot=arr.reduce(function(a,x){return a+x.v;},0)||1, pal=['#c15b86','var(--teal)','var(--accent)','var(--red)','var(--blue)'];
-    var top=arr.slice(0,4), other=arr.slice(4).reduce(function(a,x){return a+x.v;},0);
-    var segs=top.map(function(x,i){return {v:x.v,c:pal[i]};}); if(other>0)segs.push({v:other,c:'var(--muted)'});
-    var leg=top.slice(0,3).map(function(x,i){return {c:pal[i],n:String(x.n).slice(0,10),v:Math.round(x.v/tot*100)+'%'};});
-    return _cdMini(segs,leg);
-  }catch(e){return '';}}
 function renderCommandDash(){
   try{
     var dash=el('cmd-dash'); if(!dash) return;
@@ -15081,24 +15014,6 @@ function fpSetInvGoal(){
   fpGoals.sort(function(a,b){return a-b;});
   if(typeof scheduleAutoSave==='function')scheduleAutoSave();
   if(typeof renderCommandDash==='function')renderCommandDash();
-}
-function _cdMortgageHousing(){
-  // Monthly housing cost carried on the Debt tab: mortgage/home-loan P&I + escrow (tax+ins).
-  // A mortgage tracked as a Debt-tab entry (not a budget line) means, not a budget line, so the budget Housing
-  // category is utilities-only; fold the real payment in so the housing ratio is honest.
-  try{
-    if(typeof debts==='undefined'||!Array.isArray(debts))return 0;
-    var sum=0;
-    debts.forEach(function(d){
-      var esc=parseFloat(d.escrow)||0;
-      // A mortgage is any debt named mortgage/home-loan OR carrying an escrow amount.
-      if(!/mortgage|home\s*loan/i.test(d.name||'')&&esc<=0)return;
-      if(typeof debtActiveAsOf==='function'?!debtActiveAsOf(d):((typeof dCur==='function'?dCur(d):(parseFloat(d.balance)||0))<=0))return;
-      var pi=(typeof debtRegularPayment==='function')?debtRegularPayment(d):(parseFloat(d.minpmt)||0);
-      sum+=(parseFloat(pi)||0)+esc;
-    });
-    return sum;
-  }catch(e){return 0;}
 }
 function _cdMortgagePI(){
   // Mortgage P&I only (matches what sits in the budget "Debt" category via debtRegularPayment),
@@ -15646,33 +15561,6 @@ function renderLevers(d){
   extras.forEach(function(e){html+=card(e);});
   grid.innerHTML=html||'<div class="insight-card ic-info" style="grid-column:1/-1"><div class="ic-title">Add your plan details</div><div class="ic-body">Enter balances, contributions and expenses to see personalized, quantified moves.</div></div>';
 }
-function buildInsights({score,progScore,incScore,penA,vaA,retire,totalAccts,fireNum,adjFY,nw,age,gap,liq,tsp,roth,hsa,k401}){
-  const ins=[];
-  if(progScore>=1)ins.push({cls:'ic-good',icon:'🏆',title:'FIRE Target Surpassed',body:'Your portfolio exceeds the FIRE number. Focus on tax-efficient withdrawal sequencing.'});
-  else if(progScore>=.75)ins.push({cls:'ic-good',icon:'📈',title:'Final Approach to FIRE — '+Math.round(progScore*100)+'%',body:'Consider reducing equity concentration and building a 2-year cash buffer as you near the target.'});
-  else ins.push({cls:'ic-info',icon:'🎯',title:'FIRE Progress: '+Math.round(progScore*100)+'%',body:'You need '+fmtF(Math.max(0,fireNum-totalAccts))+' more. Consistency is the key driver.'});
-  if(penA+vaA>=retire)ins.push({cls:'ic-good',icon:'✅',title:'Retirement Income: Fully Covered',body:'Pension + VA disability exceed your planned expenses. Your portfolio is pure legacy and buffer wealth.'});
-  else if(incScore>=.6)ins.push({cls:'ic-good',icon:'💵',title:'Strong Guaranteed Floor',body:'Pension + VA covers '+Math.round(incScore*100)+'% of expenses. Only '+fmtF(gap)+'/yr needs portfolio support.'});
-  else ins.push({cls:'ic-warn',icon:'⚠️',title:'Retirement Income Gap',body:'You need '+fmtF(gap)+'/yr from portfolio. Build liquid savings before '+adjFY+'.',action:'Review FIRE planner',tab:'fire'});
-  // ── Account recommendations grounded in the user's actual contributions and the 2026 IRS limits ──
-  const rothAnn=val('a-rothc')*12, iraLim=iraLimit(age);
-  if(rothAnn>iraLim)ins.push({cls:'ic-alert',icon:'⚠️',title:'Roth IRA Over the 2026 Limit',body:'Your Roth contributions ('+usd(rothAnn)+'/yr) exceed the '+usd(iraLim)+' limit'+(age>=50?' (incl. 50+ catch-up)':'')+'. Excess contributions carry a 6% annual excise tax until withdrawn.',action:'Review accounts',tab:'accounts'});
-  else if(roth===0&&rothAnn===0)ins.push({cls:'ic-warn',icon:'🔄',title:'Roth IRA Not Utilized',body:'Tax-free growth and withdrawals are among the strongest retirement tools. 2026 limit: '+usd(iraLim)+'/yr ('+usd(iraLim/12)+'/mo).',action:'Open Roth IRA',tab:'accounts'});
-  else if(rothAnn<iraLim)ins.push({cls:'ic-info',icon:'🔄',title:'Roth IRA Has Headroom',body:'You can still add '+usd(iraLim-rothAnn)+' this year before reaching the '+usd(iraLim)+' 2026 limit.',action:'Increase Roth',tab:'accounts'});
-
-  const hsaAnn=val('a-hsac')*12, hsaFamCap=hsaLimitFamily(age);
-  if(hsaAnn>hsaFamCap)ins.push({cls:'ic-alert',icon:'⚠️',title:'HSA Over the 2026 Limit',body:'Your HSA contributions ('+usd(hsaAnn)+'/yr) exceed even the family limit of '+usd(hsaFamCap)+'. Excess HSA contributions carry a 6% annual excise tax.',action:'Review accounts',tab:'accounts'});
-  else if(hsa===0&&hsaAnn===0)ins.push({cls:'ic-info',icon:'🏥',title:'HSA: Triple Tax Advantage',body:'With an HDHP, an HSA is tax-deductible in, tax-free growth, and tax-free out for medical. 2026 limits: '+usd(IRS_2026.hsaIndiv)+' individual / '+usd(IRS_2026.hsaFamily)+' family.',action:'Add HSA',tab:'accounts'});
-
-  // 401(k)/TSP employee deferrals share one IRS limit across all employer plans.
-  const deferralAnn=(val('a-tsp-c')+val('a-401c'))*12, elecLim=electiveLimit(age);
-  if(deferralAnn>elecLim)ins.push({cls:'ic-alert',icon:'⚠️',title:'TSP/401(k) Over the 2026 Deferral Limit',body:'Your combined employee contributions ('+usd(deferralAnn)+'/yr) exceed the '+usd(elecLim)+' elective-deferral limit'+(age>=50?' (incl. 50+ catch-up)':'')+', which applies across all employer plans together.',action:'Review accounts',tab:'accounts'});
-  if(age<60&&tsp>liq*4)ins.push({cls:'ic-warn',icon:'🔒',title:'TSP Concentration — Liquidity Risk',body:Math.round(tsp/(tsp+liq)*100)+'% of savings are in TSP, inaccessible until 60. Build liquid bridge assets.',action:'Review accounts',tab:'accounts'});
-  if(nw<0)ins.push({cls:'ic-alert',icon:'🔴',title:'Negative Net Worth',body:'Liabilities exceed assets. Prioritize high-interest debt alongside savings contributions.'});
-  window._fireRecs=ins;
-  const grid=el('insight-grid');if(!grid)return;
-  grid.innerHTML=ins.slice(0,6).map(c=>`<div class="insight-card ${c.cls}"><div class="ic-icon">${c.icon}</div><div class="ic-title">${c.title}</div><div class="ic-body">${c.body}</div>${c.action?`<div class="ic-action" onclick="switchTab('${c.tab||'fire'}')" title="Go to ${c.tab||'fire'} tab">${c.action}</div>`:''}</div>`).join('');
-}
 
 // Seeded random numbers: the same plan always gives the same Monte Carlo result.
 function _mcRng(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
@@ -15784,7 +15672,6 @@ function escrowRows(iso){
   return ds.filter(d=>(parseFloat(d.escrow)||0)>0&&d.archived!==true&&!(_dPending(d)&&_a<String(d.opendate).slice(0,10)))
     .map(d=>({key:'esc:'+d.id,id:d.id,name:(d.name||'Mortgage')+' escrow (tax + ins)',amt:parseFloat(d.escrow)||0}));
 }
-function escrowTotal(){return escrowRows().reduce((a,r)=>a+r.amt,0);}
 // Read-only escrow line(s) at the top of the Housing budget card.
 function renderEscrowSync(){
   const list=el('bx-housing'); if(!list)return;
@@ -16836,7 +16723,6 @@ function debtActiveAsOf(d,iso){
   const payoff=new Date();payoff.setMonth(payoff.getMonth()+Math.round(months));
   return new Date(asof+'T00:00:00')<payoff;                // still being paid if we're before payoff
 }
-function debtMinTotalAsOf(iso){return (typeof debts!=='undefined'?debts:[]).reduce((a,d)=>a+(debtActiveAsOf(d,iso)?debtRegularPayment(d):0),0);}
 // ── Budget Debt category = mortgage P&I + the full snowball "Total to debt / month" ──
 // Every remaining debt shows as its own line (even a $0 minimum); the snowball extra
 // beyond the sum of minimums is folded into whichever debt is being attacked as of the
@@ -16930,7 +16816,6 @@ function ledgerMonth(iso){
   return {iso:iso,yr:yr,retired:retired,income:income,savings:savings,tsp:tsp,groups:groups,debts:debtRows,debtItems:debtItems,totals:T};
 }
 // ── Pure projection helpers — now thin views over the one engine ──
-function _acctSavNow(){return (val('a-401c')+val('a-rothc')+val('a-hsac')+val('a-brkc')+val('a-othc')+_caContribMo());}
 function projInc(iso){return ledgerMonth(iso).totals.inc;}
 function projExp(iso){return ledgerMonth(iso).totals.out;}   // spending + savings + debt, as the Budget's "Total expenses"
 function projNet(iso){return projInc(iso)-projExp(iso);}
@@ -18466,16 +18351,6 @@ function saveDebtModal(id){
   renderDebts();if(typeof calcSnowball==='function')calcSnowball();if(typeof renderDebtCadence==='function')renderDebtCadence();if(typeof calcBudget==='function')calcBudget();
   if(typeof scheduleAutoSave==='function')scheduleAutoSave();
 }
-function editDebt(id){
-  const d=debts.find(x=>x.id===id);if(!d)return;
-  (el('dt-name')||{}).value=d.name;(el('dt-balance')||{}).value=d.balance;(el('dt-apr')||{}).value=d.apr;
-  (el('dt-minpmt')||{}).value=d.minpmt;if(el('dt-term'))(el('dt-term')||{}).value=d.term||'';if(el('dt-escrow'))(el('dt-escrow')||{}).value=d.escrow||'';if(el('dt-autopay'))(el('dt-autopay')||{}).checked=!!d.autopay;if(el('dt-autopay-extra'))(el('dt-autopay-extra')||{}).value=d.autopayExtra||'';if(el('dt-basis'))(el('dt-basis')||{}).value=(d.basis==='daily'||d.basis==='monthly')?d.basis:'';(el('dt-type')||{}).value=d.type;
-  (el('dt-dueday')||{}).value=d.dueday||'';(el('dt-defdate')||{}).value=d.defdate||'';(el('dt-notes')||{}).value=d.notes||'';
-  if(el('dt-opendate'))(el('dt-opendate')||{}).value=d.opendate||'';
-  _debtEditStash={payments:d.payments||[],opendate:d.opendate||''};
-  debts=debts.filter(x=>x.id!==id);
-  renderDebts();calcSnowball();if(typeof renderDebtCadence==='function')renderDebtCadence();calcBudget();el('dt-name').focus();
-}
 function setDebtInPlan(id,on){var d=(typeof debts!=='undefined'&&Array.isArray(debts))?debts.find(function(x){return x.id===id;}):null;if(!d)return;d.inPlan=!!(+on);if(typeof _snowCache!=='undefined')_snowCache.sig=null;if(typeof renderDebts==='function')renderDebts();if(typeof calcSnowball==='function')calcSnowball();if(typeof calcBudget==='function')calcBudget();if(typeof renderDebtCadence==='function')renderDebtCadence();if(typeof scheduleAutoSave==='function')scheduleAutoSave();if(typeof fpScheduleSpine==='function')fpScheduleSpine();}
 function delDebt(id){debts=debts.filter(d=>d.id!==id);renderDebts();calcSnowball();if(typeof renderDebtCadence==='function')renderDebtCadence();calcBudget();if(typeof scheduleAutoSave==='function')scheduleAutoSave();if(typeof fpScheduleSpine==='function')fpScheduleSpine();}
 
@@ -18715,21 +18590,12 @@ function _dpStreamPaysOn(r,day){
   return 0;
 }
 function _dpStreamsDayAmount(day){var a=(typeof dpStreams!=='undefined'&&Array.isArray(dpStreams))?dpStreams:[],t=0,i;for(i=0;i<a.length;i++)t+=_dpStreamPaysOn(a[i],day);return t;}
-function _dpNextWeekday(wd){var d=new Date();d.setHours(0,0,0,0);for(var i=0;i<7;i++){if(d.getDay()===wd)return d;d.setDate(d.getDate()+1);}return d;}
 function _dpMigrateStreams(sched){
   var c=sched||{weekly:400,weekday:5,d1:800,d15:800},out=[],now=new Date(),y=now.getFullYear(),m=now.getMonth();
   if((c.weekly||0)>0){var wd=isNaN(c.weekday)?5:c.weekday,f=new Date(y,m,1);while(f.getDay()!==wd)f.setDate(f.getDate()+1);out.push({id:dpStreamId++,amt:c.weekly,freq:'weekly',start:_dpISO(f),end:''});}
   if((c.d1||0)>0)out.push({id:dpStreamId++,amt:c.d1,freq:'monthly',start:_dpISO(new Date(y,m,1)),end:''});
   if((c.d15||0)>0)out.push({id:dpStreamId++,amt:c.d15,freq:'monthly',start:_dpISO(new Date(y,m,15)),end:''});
   return out;
-}
-function _dpCfg(){
-  return {
-    weekly:(typeof val==='function'?val('dp-weekly'):0)||0,
-    weekday:(el('dp-weekday')?parseInt(el('dp-weekday')?.value):5),
-    d1:(typeof val==='function'?val('dp-d1'):0)||0,
-    d15:(typeof val==='function'?val('dp-d15'):0)||0
-  };
 }
 // Day-by-day snowball with his real cadence (total pool: minimums on all, extra to target).
 function _dpMinTotal(){
@@ -18744,22 +18610,20 @@ function _dpCadenceMonthly(){ // theoretical $/mo from streams active anytime in
 function _dpTotalToDebt(){ return _dpCadenceMonthly()+((typeof val==='function'?val('dt-extra'):0)||0)+_dpMortPool(); }
 // Actual $/mo for a SPECIFIC month from the pay cadence — counts how many pay days
 // (weekly + 1st + 15th) fall in that month, so months differ (no averaging).
-function _dpWeekdayCountISO(iso,weekday){ var dt=iso?new Date(iso+'T00:00:00'):new Date(); var y=dt.getFullYear(),m=dt.getMonth(); var d=new Date(y,m,1),n=0; while(d.getMonth()===m){ if(d.getDay()===weekday)n++; d.setDate(d.getDate()+1); } return n; }
 function _dpCadenceForISO(iso){ // actual $ that SPECIFIC month by summing per-day stream payments (matches the sim)
   var dt=iso?new Date(iso+'T00:00:00'):new Date(),y=dt.getFullYear(),m=dt.getMonth(),d=new Date(y,m,1),t=0;
   while(d.getMonth()===m){t+=_dpStreamsDayAmount(d);d.setDate(d.getDate()+1);} return t;
 }
 function _dpTotalToDebtForISO(iso){ return _dpCadenceForISO(iso)+((typeof val==='function'?val('dt-extra'):0)||0)+_dpMortPool(iso); }
-function onTotalToDebt(){
-  var v=parseFloat(el('dt-total-n')&&el('dt-total-n')?.value); if(isNaN(v))v=_dpMinTotal();
-  var ex=Math.max(0, v-_dpMinTotal());
-  if(el('dt-extra'))(el('dt-extra')||{}).value=Math.min(ex, parseFloat(el('dt-extra').max)||10000);
-  if(el('dt-extra-n'))(el('dt-extra-n')||{}).value=Math.round(ex);
-  if(typeof _snowCache!=='undefined')_snowCache.sig=null;
-  if(typeof calcSnowball==='function')calcSnowball();
-  if(typeof calcBudget==='function')calcBudget();
-  if(typeof renderDebtCadence==='function')renderDebtCadence();
-  if(typeof scheduleAutoSave==='function')scheduleAutoSave();
+// One payoff-order rule for every debt simulation. debtCadenceSim is the only engine that decides where
+// extra money goes; the Debts tab, Budget (_debtBudgetEntries), FIRE step-downs (buildAutoExpenseSteps via
+// _consumerDebtAsOf), purchases, the one-income check and the checks all read its plan. Lower score = paid first.
+// x: {id, apr, bal, defEnd}
+function _debtOrderScore(strat,x){
+  if(strat==='manual'){var k=debtManualOrder.indexOf(x.id);return k<0?9999:k;}
+  if(strat==='avalanche')return -(x.apr||0);
+  if(strat==='deadline')return x.defEnd?x.defEnd.getTime():8.64e15;
+  return x.bal;
 }
 function debtCadenceSim(stratOverride, extraOverride, lumpsOverride, extraDebts){
   // extraDebts: prospective loans [{id,name,apr,min,bal,start:Date}] — join the snowball on their start date (what-if only).
@@ -18773,12 +18637,7 @@ function debtCadenceSim(stratOverride, extraOverride, lumpsOverride, extraDebts)
     .filter(function(d){return _dpInPlan(d);});
   if(!act.length&&!_xd.length)return null;
   var strat=stratOverride||(typeof sval==='function'?sval('dt-strategy'):'snowball')||'snowball';
-  var score=function(d){
-    if(strat==='manual'){var k=debtManualOrder.indexOf(d.id);return k<0?9999:k;}
-    if(strat==='avalanche')return -(parseFloat(d.apr)||0);
-    if(strat==='deadline'){var e=(typeof _defEndDate==='function')?_defEndDate(d):null;return e?e.getTime():8.64e15;}
-    return dCur(d); // snowball: smallest balance first
-  };
+  var score=function(d){return _debtOrderScore(strat,{id:d.id,apr:parseFloat(d.apr)||0,bal:dCur(d),defEnd:(strat==='deadline'&&typeof _defEndDate==='function')?_defEndDate(d):null});};
   var S=act.slice().sort(function(a,b){return score(a)-score(b);}).map(function(d,idx){
     var defEnd=(typeof _defEndDate==='function')?_defEndDate(d):null;
     return {id:d.id,name:d.name,apr:parseFloat(d.apr)||0,min:(typeof debtRegularPayment==='function')?debtRegularPayment(d):(parseFloat(d.minpmt)||0),
@@ -18790,7 +18649,7 @@ function debtCadenceSim(stratOverride, extraOverride, lumpsOverride, extraDebts)
   S.forEach(function(x){var dd=act.find(function(q){return q.id===x.id;});if(dd&&_dPending(dd)){x.pend=true;x.startT=_parseDate(dd.opendate);x.principal=x.bal;x.bal=0;x.defApplied=false;x.mortAdd=_dpIsMort(dd)&&_snowIncMort();}});
   if(_xd.length){
     // Same ordering rule as score(), applied to sim entries so prospective loans slot into the order.
-    var _sc=function(x){ if(strat==='manual'){var k=debtManualOrder.indexOf(x.id);return k<0?9999:k;} if(strat==='avalanche')return -x.apr; if(strat==='deadline')return x.defEnd?x.defEnd.getTime():8.64e15; return x.orig; };
+    var _sc=function(x){return _debtOrderScore(strat,{id:x.id,apr:x.apr,bal:x.orig,defEnd:x.defEnd});};
     _xd.forEach(function(x){S.push({id:x.id,name:x.name,apr:parseFloat(x.apr)||0,min:parseFloat(x.min)||0,bal:0,orig:x.bal,color:'#a855f7',attack:true,
       defEnd:x.defEnd||null,noRetro:!!x.noRetro,mortAdd:!!x.mortAdd,indef:false,open:x.start,defApplied:false,lump:0,payoff:null,paidMonth:null,pend:true,startT:x.start,principal:x.bal});});
     S.sort(function(a,b){return _sc(a)-_sc(b);});
@@ -19188,20 +19047,10 @@ function calcSnowball(){
     return;
   }
 
-  function order(strat,arr){
-    const a=arr.map((d,i)=>({d,i}));
-    a.sort((x,y)=>{
-      if(strat==='manual'){const _p=id=>{const k=debtManualOrder.indexOf(id);return k<0?9999:k;};return _p(x.d.id)-_p(y.d.id);}
-      if(strat==='snowball')return x.d.bal0-y.d.bal0;
-      if(strat==='avalanche')return y.d.apr-x.d.apr;
-      const xt=x.d.defEnd?x.d.defEnd.getTime():Infinity,yt=y.d.defEnd?y.d.defEnd.getTime():Infinity;
-      return (xt-yt)||(y.d.apr-x.d.apr);
-    });
-    return a.map(o=>o.i);
-  }
-  function simulate(strat,ex,roll,realMin){
+  // Minimums-only baseline: what interest would be if you paid only minimums. It has no payoff order and no
+  // extra payments; those live in debtCadenceSim, the one engine for every plan.
+  function simulateMinimums(realMin){
     const ds=active.map(d=>({...d,bal:d.pend?0:d.bal0,paidMonth:null,defApplied:d.defEnd?(simNow>=d.defEnd):false,lump:0,_iMonth:0}));
-    const ord=order(strat,ds);
     const series=ds.map(d=>({name:d.name,color:d.color,vals:[d.bal]}));
     let totalInt=0,month=0;const MAX=600;
     for(let m=1;m<=MAX&&ds.some(d=>d.bal>0.5||d.pend);m++){
@@ -19217,11 +19066,9 @@ function calcSnowball(){
         }
         const i=d.bal*d.apr/100/12;d.bal+=i;totalInt+=i;d._iMonth+=i;
       });
-      let pool=ex;
       // realMin: a self-amortizing "typical minimum" (covers this month's interest + ~1% principal,
       // floor $25) so a $0-minimum / deferred card can't negatively amortize forever in the baseline.
-      ds.forEach(d=>{if(d.bal>0){let p=d.min;if(realMin){p=Math.max(d.min,(d._iMonth||0)+0.01*d.bal,25);}p=Math.min(p,d.bal);d.bal-=p;}else if(roll){pool+=d.min;}});
-      for(const idx of ord){if(pool<=0)break;const d=ds[idx];if(d.attack===false)continue;if(d.bal>0){const p=Math.min(pool,d.bal);d.bal-=p;pool-=p;}}
+      ds.forEach(d=>{if(d.bal>0){let p=d.min;if(realMin){p=Math.max(d.min,(d._iMonth||0)+0.01*d.bal,25);}p=Math.min(p,d.bal);d.bal-=p;}});
       // deadline on this month's 1st: retro interest only if still owed after this month's payments
       ds.forEach(d=>{if(d.defEnd&&!d.defApplied&&!d.indef&&d.apr>0&&md>=d.defEnd){if(d.bal>0.5){const days=Math.max(0,(d.defEnd-d.open)/86400000);const lump=d.noRetro?0:d.bal*(d.apr/100/365)*days;d.bal+=lump;totalInt+=lump;d.lump=lump;}d.defApplied=true;}});
       ds.forEach((d,i)=>{if(d.bal<=0&&d.paidMonth===null)d.paidMonth=m;series[i].vals.push(Math.max(0,d.bal));});
@@ -19231,10 +19078,10 @@ function calcSnowball(){
       id:d.id,name:d.name,color:d.color,defEnd:d.defEnd,paidMonth:d.paidMonth,lump:d.lump,
       beat:d.paidMonth!==null&&mDate(d.paidMonth)<=d.defEnd
     }));
-    return {ds,ord,series,months:month,totalInt,deadlines};
+    return {ds,series,months:month,totalInt,deadlines};
   }
 
-  const baseSim=simulate('snowball',0,false,true);   // realistic minimums-only baseline (bounded)
+  const baseSim=simulateMinimums(true);   // realistic minimums-only baseline (bounded)
   const BASE_INT=baseSim.totalInt;
   const sim=_snowPlan()||{ds:[],ord:[],series:[],months:0,totalInt:0,deadlines:[],payoff:{}}; // one engine drives bars + burn-down + cascade
   // Deferred (retroactive) interest you avoid: promos a minimum-payer would miss but your plan clears in time.
@@ -20036,9 +19883,6 @@ function _fpDragStyle(){
     '.metric{position:relative;}.metric>.fp-move{position:absolute;top:7px;right:8px;margin:0;}';
   document.head.appendChild(st);
 }
-function _fpClearDropCues(container){
-  container.querySelectorAll('.fp-drop-before,.fp-drop-after').forEach(function(x){x.classList.remove('fp-drop-before','fp-drop-after');});
-}
 // container: the parent the cards live in. itemSel: selector for the cards.
 // idAttr: attribute holding each card's stable id. key: layoutOrder bucket.
 function fpMakeSortable(container,itemSel,idAttr,key){
@@ -20258,7 +20102,7 @@ try{_armAutopayClock();
 // breaks the math is caught immediately. Nothing here changes your data.
 var _IC={res:null,open:false,t:null};
 function _icNear(a,b,tol){return Math.abs((+a||0)-(+b||0))<=(tol==null?0.01:tol);}
-function _icISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _icISO(d){return _pfIso(d);}
 // Run fn with temporary debts / pay streams, always restoring the real ones.
 function _icWithDebts(tmp,streams,fn){
   var sd=debts.slice(),ss=dpStreams,sc=_snowCache;
@@ -20319,6 +20163,8 @@ function _icKnownAnswer(){
   try{add('Escaping: quotes and tags in names show as text',_esc('<b class="x">Kid\'s</b>')==='&lt;b class=&quot;x&quot;&gt;Kid&#39;s&lt;/b&gt;','tags, double and single quotes are all encoded before a name reaches the page');}catch(e){add('Escaping',false,e.message);}
   try{var hs=MarketData._hist('ZZTEST',[{d:'2026-01-02',c:10},{d:'2026-01-03',c:10.2},{d:'2026-01-04',c:31},{d:'2026-01-05',c:10.3},{d:'2026-01-06',c:-1},{d:'2026-01-07',c:10.4}]);
     add('Price history: bad points are dropped',hs.length===4&&hs.every(function(r){return r.c>0&&r.c<20;}),'a one-day spike to 31 and a negative close are removed; the 4 good closes stay');}catch(e){add('Price history check',false,e.message);}
+  try{var sv1=_spValidate({app:'telemetry-financial-spending',tx:[{id:'a',d:'2026-01-02',amt:5}],stmts:[{id:'s1'}],meta:{}}),sv2=_spValidate({app:'telemetry-financial-spending',tx:[{id:'a',d:'Jan 2',amt:5}]}),sv3=_spValidate({app:'other',tx:[]}),sv4=_spValidate(JSON.parse('{"app":"telemetry-financial-spending","tx":[],"meta":{"constructor":{}}}'));
+    add('Spending restore: damaged files are refused',sv1===''&&!!sv2&&!!sv3&&!!sv4,'a valid export passes; a bad date, a non-spending file and a forbidden key are refused');}catch(e){add('Spending restore checks',false,e.message);}
   try{if(typeof _stmtParse==='function'){
     var mkL=function(rows){return rows.map(function(r,i){var it=r.map(function(c){return {x:c[0],s:c[1],w:c[1].length*4};});return {p:1,y:900-i*10,items:it,text:it.map(function(x){return x.s;}).join(' ')};});};
     var rowsA=[[[100,'American Express® Gold Card']],[[94,'Closing Date 01/12/26'],[456,'Account Ending 1-23456']],[[397,'Account Total']],[[401,'Previous Balance'],[531,'$100.00']],[[401,'Payments/Credits'],[531,'-$105.00']],
@@ -20546,7 +20392,7 @@ setTimeout(function(){try{runIntegrity();}catch(e){}},2500);
 // Each purchase is judged on its own against your current plan (other pending purchases excluded).
 var _DS={p:null,mode:null,opts:null,sel:null,onChoose:null,onSkip:null,B:null,solve:null};
 // decisionLog is declared in the main script (persisted via gatherState/applyState)
-function _dsMoLbl(d){return d?d.toLocaleDateString('en-US',{month:'short',year:'numeric'}):'—';}
+function _dsMoLbl(d){return _uvMon(d);}
 function _dsMonths(a,b){return (a&&b)?Math.round((b-a)/(30.44*864e5)):0;}
 function _dsUsd(v){return (v<0?'−$':'$')+Math.round(Math.abs(v||0)).toLocaleString();}
 
@@ -20823,9 +20669,9 @@ setTimeout(function(){try{renderDecisionLog();}catch(e){}},1200);
 // debtCadenceSim (snowball), fireProject (independence) and monteCarloRun (market paths). Nothing here
 // changes your data; the stress tests re-run the FIRE engine with one input changed (_VO overrides).
 var _MCX={mcKey:null,mc:null,stKey:null,st:null,t:null,stSel:null};
-function _mcU(v){return (v<0?'−$':'$')+Math.round(Math.abs(v||0)).toLocaleString();}
+function _mcU(v){return _dsUsd(v);}
 function _mcK(v){if(_S('dash.num')==='exact')return _mcU(v);const a=Math.abs(v||0);return (v<0?'−':'')+'$'+(a>=1e6?(a/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e3?Math.round(a/1e3)+'k':Math.round(a));}
-function _mcMo(d){return d?d.toLocaleDateString('en-US',{month:'short',year:'numeric'}):'—';}
+function _mcMo(d){return _uvMon(d);}
 function _mcMoS(d){return d?d.toLocaleDateString('en-US',{month:'short'})+' ’'+String(d.getFullYear()).slice(2):'—';}
 function _mcDelta(m){return m>0?'+'+m+' mo':(m<0?m+' mo':'no change');}
 
