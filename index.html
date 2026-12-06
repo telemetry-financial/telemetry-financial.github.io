@@ -2,6 +2,7 @@
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://www.alphavantage.co https://www.tsp.gov https://telemetry-financial.github.io https://fonts.googleapis.com https://query1.finance.yahoo.com https://corsproxy.io https://api.allorigins.win https://api.codetabs.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Telemetry Financial</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="A private financial plan that runs in your browser. Budget, debt payoff, savings, retirement, military or civilian.">
@@ -7137,7 +7138,7 @@ function _pfImpHtml(){const S=_pfImp,P=S&&S.parsed,L=S&&S.plan;
     if(cnt.depNew)li.push('<span style="color:var(--orange)">'+cnt.depNew+' deposit'+(cnt.depNew>1?'s':'')+' ('+fmtF(sum('depNew'))+') '+(cnt.depNew>1?'aren’t':'isn’t')+' in the app’s deposit log. Shown for checking only; cash isn’t changed.</span>');
     if(cnt.xout)li.push('Transfers out: '+fmtF(Math.abs(sum('xout')))+' ('+L.rows.filter(function(r){return r.st==='xout';}).map(function(r){return r.e.x4?'••'+r.e.x4:'';}).filter(Boolean).join(', ')+').');
     if(cnt.nolot)li.push('<span style="color:var(--orange)">'+cnt.nolot+' purchase'+(cnt.nolot>1?'s':'')+' don’t match a lot. Check those holdings by hand.</span>');
-    h+='<div style="display:flex;align-items:center;gap:.5rem;margin-top:.8rem;font-size:.62rem"><label for="pf-imp-acc">Account</label><select id="pf-imp-acc" onchange="pfImpAcc(this.value)">'+portfolio.map(function(x){return '<option value="'+x.id+'"'+(x.id===S.acc?' selected':'')+'>'+_esc(x.name)+(x.acct4?' · ••'+_esc(x.acct4):'')+'</option>';}).join('')+'</select></div>';
+    h+='<div style="display:flex;align-items:center;gap:.5rem;margin-top:.8rem;font-size:.62rem"><label for="pf-imp-acc">Account</label><select id="pf-imp-acc" onchange="pfImpAcc(this.value)">'+portfolio.map(function(x){return '<option value="'+_esc(x.id)+'"'+(x.id===S.acc?' selected':'')+'>'+_esc(x.name)+(x.acct4?' · ••'+_esc(x.acct4):'')+'</option>';}).join('')+'</select></div>';
     h+='<div id="pf-imp-sum" style="margin-top:.6rem;border:1px solid var(--border);border-radius:10px;padding:.6rem .75rem;font-size:.6rem;line-height:1.75;overflow-wrap:anywhere">'+li.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div>';
     h+='<div style="display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin-top:.5rem;font-size:.6rem">'+(L.fills.length?'<label class="pv-chk"><input type="checkbox" checked onchange="pfImpOpt(\'fill\',this.checked)"> Fill in exact lots</label>':'')+(L.sales.length?'<label class="pv-chk"><input type="checkbox" checked onchange="pfImpOpt(\'sales\',this.checked)"> Add missing sales to the log</label>':'')+'</div>';
     h+='<details style="margin-top:.5rem"><summary style="font-size:.6rem;color:var(--muted);cursor:pointer">Every row</summary><div class="table-wrap" style="margin-top:.35rem;max-height:40vh;overflow:auto"><table class="data-table"><thead><tr><th>Date</th><th>What</th><th class="num">Amount</th><th>Result</th></tr></thead><tbody>'+
@@ -7169,7 +7170,7 @@ function _pfImportHtml(a){const T=a.txlog||[];if(!T.length)return '';const yr=St
   return '<details class="pf-imps" style="margin-top:.6rem"><summary style="font-size:.6rem;color:var(--muted);cursor:pointer">History · '+T.length+' rows ('+_pfDateLbl(from)+' – '+_pfDateLbl(to)+')'+(cl.length?' · options '+yr+': '+sg(og):'')+(div?' · dividends '+fmtF(div):'')+(xo>0.004?' · transfers out '+fmtF(xo):'')+'</summary>'+
     (C.length?'<div class="table-wrap" style="margin-top:.4rem"><table class="data-table"><thead><tr><th>Option</th><th>Opened</th><th>Closed</th><th class="num">Trades</th><th class="num">Realized</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')+
     '<div style="font-size:.54rem;color:var(--muted);margin-top:.35rem;overflow-wrap:anywhere">Option P&amp;L counts each contract from opening to closing, after commissions and fees, and is included in realized gains. A position closed with no opening in your imported history shows as unknown.</div>'+
-    (a.impBatches||[]).map(function(b){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.3rem;font-size:.54rem;color:var(--muted)"><span>Imported '+_pfDateLbl(String(b.at).slice(0,10))+' · '+b.n+' rows'+(b.lots.length?' · lots for '+b.lots.length+' holding'+(b.lots.length>1?'s':''):'')+(b.sales?' · '+b.sales+' sale'+(b.sales>1?'s':''):'')+'</span><button class="btn sm" type="button" onclick="pfImpUndo('+a.id+',\''+b.id+'\')">Undo import</button></div>';}).join('')+'</details>';}
+    (a.impBatches||[]).map(function(b){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.3rem;font-size:.54rem;color:var(--muted)"><span>Imported '+_pfDateLbl(String(b.at).slice(0,10))+' · '+b.n+' rows'+(b.lots.length?' · lots for '+b.lots.length+' holding'+(b.lots.length>1?'s':''):'')+(b.sales?' · '+b.sales+' sale'+(b.sales>1?'s':''):'')+'</span><button class="btn sm" type="button" data-tf="pfImpUndo" data-a="'+_esc(a.id)+'" data-b="'+_esc(b.id)+'">Undo import</button></div>';}).join('')+'</details>';}
 function _pfRzSub(nSales,yr){const o=_pfOptRealized(yr),p=[];if(nSales)p.push(nSales+' sale'+(nSales>1?'s':''));if(o.n)p.push('options '+(o.g>=0?'+':'−')+'$'+Math.abs(o.g).toFixed(2));return p.join(' · ')||'no sales yet';}
 // ===== Card statement parser (R7j) =====
 // Works on pdf.js text laid out as lines of {x, s} items (one item per printed column). Profiles for
@@ -7248,10 +7249,9 @@ function _stmtNfcu(L,all){
 // and stored in IndexedDB ('tf2-spending'), separate from the plan file. Card payments are not spending;
 // refunds and statement credits net against their merchant. Nothing leaves the browser; raw PDFs aren't kept.
 let _pdfjs=null;
-function _pdfjsLoad(){if(_pdfjs)return Promise.resolve(_pdfjs);const V='4.10.38',cdn='https://cdn.jsdelivr.net/npm/pdfjs-dist@'+V+'/build/';
+function _pdfjsLoad(){if(_pdfjs)return Promise.resolve(_pdfjs);const V='4.10.38';
   const go=function(base){return import(base+'pdf.min.mjs').then(function(m){m.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';_pdfjs=m;return m;});};
-  const local=location.protocol==='file:'?null:new URL('./vendor/pdfjs/',location.href).href;
-  return (local?go(local):Promise.reject()).catch(function(){return go(cdn);});}
+  return go(new URL('./vendor/pdfjs/',location.href).href);}
 async function _pdfLinesFrom(buf){const pj=await _pdfjsLoad(),doc=await pj.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise,out=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();
     const items=tc.items.filter(function(i){return i.str&&i.str.trim();}).map(function(i){return {x:i.transform[4],y:i.transform[5],w:i.width,s:i.str};});
@@ -7319,8 +7319,9 @@ function _spAutoCat(t){if(t.type==='fee'||t.type==='int')return 'govt';const U=(
   for(let i=0;i<SP_KW.length;i++)if(SP_KW[i][1].test(U))return SP_KW[i][0];
   const H=(t.extra||[]).join(' ').toUpperCase();for(let i=0;i<SP_HINT.length;i++)if(SP_HINT[i][0].test(H))return SP_HINT[i][1];return 'other';}
 function _spM(t){return t.m||(t.m=_spMerchant(t.desc));}
-function _spCatOf(t){return SP.meta.tx[t.id]||SP.meta.merch[_spM(t)]||t.ac||(t.ac=_spAutoCat(t));}
-function _spClsOf(c){return SP.meta.cls[c]||(SP_CAT[c]||SP_CAT.other).cls;}
+function _spHasCat(v){return typeof v==='string'&&Object.prototype.hasOwnProperty.call(SP_CAT,v);}
+function _spCatOf(t){const v=SP.meta.tx[t.id]||SP.meta.merch[_spM(t)];if(_spHasCat(v))return v;return _spHasCat(t.ac)?t.ac:(t.ac=_spAutoCat(t));}
+function _spClsOf(c){const v=SP.meta.cls[c];return (v==='fixed'||v==='ess'||v==='disc')?v:(_spHasCat(c)?SP_CAT[c]:SP_CAT.other).cls;}
 // ── data views ──
 function _spSpend(){return SP.tx.filter(function(t){return t.type==='charge'||t.type==='cred'||t.type==='fee'||t.type==='int';});}
 function _spCards(){const m={};SP.stmts.forEach(function(s){const k=s.issuer+'-'+s.acct4;(m[k]=m[k]||{k:k,card:s.card,acct4:s.acct4,st:[]}).st.push(s);});return Object.values(m);}
@@ -7341,15 +7342,15 @@ function _spPlan(c){const ids=(SP_BUD[c]||[]).filter(function(id){return !(typeo
 function spSet(k,v){SP.ui[k]=v;if(k!=='open'&&k!=='merch'){SP.ui.open=null;SP.ui.merch=null;}renderSpending();}
 function renderSpending(){const host=el('sp-v2');if(!host)return;
   if(!SP.loaded){host.innerHTML='<div class="pv-mut" style="padding:2rem">Loading your statements…</div>';_spLoad().then(renderSpending);return;}
-  const head=function(sub){return '<div class="pv-top"><div><div class="pv-eye">Spending</div><div class="pv-mut">'+sub+'</div></div><div class="pv-btns"><button type="button" class="btn pv-pri" onclick="spImpOpen()">'+icon('upload')+'<span>Import statements</span></button>'+
-    (SP.stmts.length?'<button type="button" class="btn" onclick="spExport()">'+icon('download')+'<span>Export</span></button>':'')+'<label class="btn" style="cursor:pointer">'+icon('archive')+'<span>Restore</span><input type="file" accept=".json,application/json" style="display:none" onchange="spRestore(this.files[0])"></label></div></div>';};
+  const head=function(sub){return '<div class="pv-top"><div><div class="pv-eye">Spending</div><div class="pv-mut">'+sub+'</div></div><div class="pv-btns"><button type="button" class="btn pv-pri" data-tf="spImpOpen">'+icon('upload')+'<span>Import statements</span></button>'+
+    (SP.stmts.length?'<button type="button" class="btn" data-tf="spExport">'+icon('download')+'<span>Export</span></button>':'')+'<label class="btn" style="cursor:pointer">'+icon('archive')+'<span>Restore</span><input type="file" accept=".json,application/json" style="display:none" data-tf="spRestore" data-tf-on="change"></label></div></div>';};
   if(SP.err){host.innerHTML=head('')+'<div class="pv-card" style="color:var(--red)">'+_esc(SP.err)+'</div>';return;}
-  if(!SP.stmts.length){host.innerHTML=head('Where the money goes, from your card statements')+'<div class="pv-card pv-welcome"><div class="pv-big" style="font-size:clamp(26px,7vw,40px);white-space:normal;overflow-wrap:anywhere">Drop in your statements</div><p class="pv-mut" style="max-width:640px">Upload the PDF statements exactly as your card company issues them. Each one is read here in your browser, checked against its own printed totals, and then broken down by category, business and cardholder. Card payments aren’t counted as spending; refunds come off the business they came from. American Express and Navy Federal are supported.</p><button type="button" class="btn pv-pri" onclick="spImpOpen()">'+icon('upload')+'<span>Import statements</span></button></div>';return;}
+  if(!SP.stmts.length){host.innerHTML=head('Where the money goes, from your card statements')+'<div class="pv-card pv-welcome"><div class="pv-big" style="font-size:clamp(26px,7vw,40px);white-space:normal;overflow-wrap:anywhere">Drop in your statements</div><p class="pv-mut" style="max-width:640px">Upload the PDF statements exactly as your card company issues them. Each one is read here in your browser, checked against its own printed totals, and then broken down by category, business and cardholder. Card payments aren’t counted as spending; refunds come off the business they came from. American Express and Navy Federal are supported.</p><button type="button" class="btn pv-pri" data-tf="spImpOpen">'+icon('upload')+'<span>Import statements</span></button></div>';return;}
   const T=_spFilt(),tot=T.reduce(function(s,t){return s+t.amt;},0),pm=_spPerMonth(T),cats=_spByCat(T),mer=_spByMerch(T),rec=_spRecurring(T),days=_spDays()||1,f=pm/(tot||1);
   const first=SP.tx.reduce(function(m,t){return t.d<m?t.d:m;},'9999'),last=SP.tx.reduce(function(m,t){return t.d>m?t.d:m;},'0000'),cards=_spCards(),who={};_spSpend().forEach(function(t){if(t.member)who[t.member]=(who[t.member]||0)+t.amt;});
   const refunds=T.filter(function(t){return t.amt<0;}).reduce(function(s,t){return s+t.amt;},0);
   let h=head(SP.stmts.length+' statement'+(SP.stmts.length>1?'s':'')+' · '+cards.length+' card'+(cards.length>1?'s':'')+' · '+_spSpend().length+' purchases and refunds · '+_pfDateLbl(first)+' – '+_pfDateLbl(last));
-  const seg=function(k,opts){return '<div class="pv-segs" role="group">'+opts.map(function(o){return '<button type="button" class="pv-seg'+(String(SP.ui[k])===String(o[0])?' on':'')+'" aria-pressed="'+(String(SP.ui[k])===String(o[0]))+'" onclick="spSet(\''+k+'\',\''+o[0]+'\')">'+_esc(o[1])+'</button>';}).join('')+'</div>';};
+  const seg=function(k,opts){return '<div class="pv-segs" role="group">'+opts.map(function(o){return '<button type="button" class="pv-seg'+(String(SP.ui[k])===String(o[0])?' on':'')+'" aria-pressed="'+(String(SP.ui[k])===String(o[0]))+'" data-tf="spSet" data-k="'+_esc(k)+'" data-v="'+_esc(o[0])+'">'+_esc(o[1])+'</button>';}).join('')+'</div>';};
   const wk=Object.keys(who).sort(function(a,b){return who[b]-who[a];});
   h+='<div style="display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin:.2rem 0 .8rem">'+seg('range',[['3','3M'],['6','6M'],['12','12M'],['all','All']])+(wk.length>1?seg('who',[['all','Everyone']].concat(wk.map(function(n){return [n,n];}))):'')+'</div>';
   const top=cats[0],cents=_pvM(pm,0);
@@ -7360,12 +7361,12 @@ function renderSpending(){const host=el('sp-v2');if(!host)return;
     '<div class="pv-card pv-chart"><div class="pv-ch"><b class="pv-h">By month</b><span class="pv-mut" style="font-size:12px">calendar months · ◌ = partly covered by statements</span></div>'+_spMonthChart(T)+'</div></div>';
   // categories
   const catRows=cats.map(function(c){const C=SP_CAT[c.k]||SP_CAT.other,mo=c.v*f,pl=_spPlan(c.k),open=SP.ui.open===c.k,cl=_spClsOf(c.k);
-    return '<div class="sp-row'+(open?' open':'')+'" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) 118px;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--border);cursor:pointer" role="button" tabindex="0" onclick="spSet(\'open\',SP.ui.open===\''+c.k+'\'?null:\''+c.k+'\')">'+
+    return '<div class="sp-row'+(open?' open':'')+'" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) 118px;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--border);cursor:pointer" role="button" tabindex="0" data-tf="spToggle" data-k="open" data-v="'+_esc(c.k)+'">'+
       '<span style="display:flex;align-items:center;gap:8px;min-width:0"><i style="width:10px;height:10px;border-radius:3px;background:'+C.col+';flex:0 0 auto"></i><span style="min-width:0;overflow-wrap:anywhere"><b>'+_esc(C.n)+'</b><em class="pv-mut" style="display:block;font-style:normal;font-size:12px">'+c.n+' transaction'+(c.n===1?'':'s')+'</em></span></span>'+
       '<span class="pv-num pv-r">'+_pvM(mo,0)+'<small style="display:block;font-size:12px;color:var(--muted)">/mo</small></span>'+
       '<span class="pv-wt"><span class="pv-bar"><i style="width:'+Math.max(0,Math.min(100,c.v/(tot||1)*100*1.4)).toFixed(1)+'%;background:'+C.col+'"></i></span><span class="pv-num">'+(c.v/(tot||1)*100).toFixed(1)+'%</span></span>'+
       '<span class="pv-num pv-r" style="font-size:13px">'+(pl===0?'<span style="color:var(--orange)">not budgeted</span>':pl!=null?'<span style="color:'+(mo>pl+0.5?'var(--orange)':'var(--green)')+'">'+(mo>pl+0.5?'+':'−')+_pvM(Math.abs(mo-pl),0)+'</span><small style="display:block;font-size:12px;color:var(--muted)">vs '+_pvM(pl,0)+' budget</small>':'<span class="pv-mut">—</span>')+'</span>'+
-      '<span onclick="event.stopPropagation()"><select aria-label="Kind of spending for '+_esc(C.n)+'" onchange="spCls(\''+c.k+'\',this.value)" style="width:100%">'+[['fixed','Fixed'],['ess','Essential'],['disc','Discretionary']].map(function(o){return '<option value="'+o[0]+'"'+(cl===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></span></div>'+
+      '<span onclick="event.stopPropagation()"><select aria-label="Kind of spending for '+_esc(C.n)+'" data-tf="spCls" data-tf-on="change" data-v="'+_esc(c.k)+'" style="width:100%">'+[['fixed','Fixed'],['ess','Essential'],['disc','Discretionary']].map(function(o){return '<option value="'+o[0]+'"'+(cl===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></span></div>'+
       (open?'<div style="padding:4px 0 10px 18px">'+_spMerchTable(_spByMerch(c.tx),f,c.k)+'</div>':'');}).join('');
   const q=mer.filter(function(m){return m.cat==='other';});
   h+='<div class="pv-main"><div class="pv-left"><div class="pv-card pv-hold" data-nofit><div class="pv-ch"><b class="pv-h">Categories</b><span class="pv-mut" style="font-size:12.5px">select one for its businesses · budget compares the plan’s monthly amount</span></div><div class="pv-tbl"><div style="min-width:640px">'+catRows+'</div></div></div>'+
@@ -7373,13 +7374,13 @@ function renderSpending(){const host=el('sp-v2');if(!host)return;
     '<div class="pv-right">'+_spCutHtml(cats,rec,f)+
       (q.length?'<div class="pv-card"><b class="pv-h">Needs a category</b><p class="pv-mut" style="margin:.3rem 0 .5rem;font-size:12.5px">Largest first. Pick one and it applies to that business from now on.</p>'+q.slice(0,8).map(function(m){return '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:4px 0;font-size:13px"><span style="min-width:0;overflow-wrap:anywhere">'+_esc(m.k)+' <span class="pv-num pv-mut">'+_pvM(m.v,0)+'</span></span>'+_spCatSel('m',m.k,m.cat)+'</div>';}).join('')+'</div>':'')+
       (rec.length?'<div class="pv-card"><b class="pv-h">Recurring</b>'+rec.map(function(m){return '<div style="display:flex;justify-content:space-between;gap:.5rem;padding:3px 0;font-size:13px"><span style="overflow-wrap:anywhere">'+_esc(m.k)+'</span><span class="pv-num">'+_pvM(m.mo,2)+'/mo</span></div>';}).join('')+'<p class="pv-mut" style="margin:.4rem 0 0;font-size:12px">Subscriptions, plus any business charged a similar amount in 3+ months.</p></div>':'')+
-      '<div class="pv-card"><b class="pv-h">Statements</b>'+SP.stmts.slice().sort(function(a,b){return a.close<b.close?1:-1;}).map(function(s){return '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:4px 0;font-size:13px"><span style="overflow-wrap:anywhere">'+_esc(s.card)+' ••'+_esc(s.acct4)+' · closes '+_pfDateLbl(s.close)+'<em class="pv-mut" style="display:block;font-style:normal;font-size:12px">'+s.n+' rows · <span style="color:var(--green)">✓ matches its printed totals</span></em></span><button type="button" class="pv-ib" title="Remove this statement" aria-label="Remove statement" onclick="spDelStmt(\''+s.id+'\')">'+icon('trash')+'</button></div>';}).join('')+'</div>'+
+      '<div class="pv-card"><b class="pv-h">Statements</b>'+SP.stmts.slice().sort(function(a,b){return a.close<b.close?1:-1;}).map(function(s){return '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:4px 0;font-size:13px"><span style="overflow-wrap:anywhere">'+_esc(s.card)+' ••'+_esc(s.acct4)+' · closes '+_pfDateLbl(s.close)+'<em class="pv-mut" style="display:block;font-style:normal;font-size:12px">'+s.n+' rows · <span style="color:var(--green)">✓ matches its printed totals</span></em></span><button type="button" class="pv-ib" title="Remove this statement" aria-label="Remove statement" data-tf="spDelStmt" data-v="'+_esc(s.id)+'">'+icon('trash')+'</button></div>';}).join('')+'</div>'+
       (wk.length>1?'<div class="pv-card"><b class="pv-h">By cardholder</b>'+wk.map(function(n){return '<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:13px"><span>'+_esc(n)+'</span><span class="pv-num">'+_pvM(who[n],0)+'</span></div>';}).join('')+'<p class="pv-mut" style="margin:.4rem 0 0;font-size:12px">All statements, before the range filter.</p></div>':'')+
     '</div></div>';
   host.innerHTML=h;}
-function _spCatSel(kind,key,cur){return '<select aria-label="Category" onclick="event.stopPropagation()" onchange="spCat(\''+kind+'\','+JSON.stringify(key).replace(/"/g,'&quot;')+',this.value)" style="max-width:150px">'+SP_CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===cur?' selected':'')+'>'+_esc(c[1])+'</option>';}).join('')+'</select>';}
+function _spCatSel(kind,key,cur){return '<select aria-label="Category" onclick="event.stopPropagation()" data-tf="spCat" data-tf-on="change" data-kind="'+_esc(kind)+'" data-v="'+_esc(key)+'" style="max-width:150px">'+SP_CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===cur?' selected':'')+'>'+_esc(c[1])+'</option>';}).join('')+'</select>';}
 function _spMerchTable(M,f,cat){return '<div class="pv-tbl"><div style="min-width:560px">'+M.map(function(m){const open=SP.ui.merch===m.k;
-    return '<div style="display:grid;grid-template-columns:minmax(0,2fr) 60px minmax(0,1fr) minmax(0,1fr) 160px;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer" role="button" tabindex="0" onclick="spSet(\'merch\',SP.ui.merch==='+JSON.stringify(m.k).replace(/"/g,'&quot;')+'?null:'+JSON.stringify(m.k).replace(/"/g,'&quot;')+')"><span style="overflow-wrap:anywhere"><b>'+_esc(m.k)+'</b></span><span class="pv-num pv-r pv-mut">'+m.n+'×</span><span class="pv-num pv-r">'+_pvM(m.v,0)+'</span><span class="pv-num pv-r pv-mut">'+_pvM(m.v*f,0)+'/mo</span><span onclick="event.stopPropagation()">'+_spCatSel('m',m.k,m.cat)+'</span></div>'+
+    return '<div style="display:grid;grid-template-columns:minmax(0,2fr) 60px minmax(0,1fr) minmax(0,1fr) 160px;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer" role="button" tabindex="0" data-tf="spToggle" data-k="merch" data-v="'+_esc(m.k)+'"><span style="overflow-wrap:anywhere"><b>'+_esc(m.k)+'</b></span><span class="pv-num pv-r pv-mut">'+m.n+'×</span><span class="pv-num pv-r">'+_pvM(m.v,0)+'</span><span class="pv-num pv-r pv-mut">'+_pvM(m.v*f,0)+'/mo</span><span onclick="event.stopPropagation()">'+_spCatSel('m',m.k,m.cat)+'</span></div>'+
       (open?'<div style="padding:2px 0 8px 12px">'+m.tx.slice().sort(function(a,b){return a.d<b.d?1:-1;}).map(function(t){return '<div style="display:grid;grid-template-columns:96px minmax(0,1.6fr) minmax(0,1fr) 90px 160px;gap:8px;align-items:center;font-size:12.5px;padding:3px 0"><span class="pv-num">'+_esc(t.d)+'</span><span style="overflow-wrap:anywhere">'+_esc(t.desc)+(t.loc?' <span class="pv-mut">'+_esc(t.loc)+'</span>':'')+'</span><span class="pv-mut" style="overflow-wrap:anywhere">'+_esc((t.member||'')+' · '+t.card+' ••'+t.last4)+'</span><span class="pv-num pv-r" style="color:'+(t.amt<0?'var(--green)':'var(--text)')+'">'+_pvM(t.amt,2)+'</span><span>'+_spCatSel('t',t.id,_spCatOf(t))+'</span></div>';}).join('')+'</div>':'');}).join('')+'</div></div>';}
 function _spMonthChart(T){const by={},cs={};T.forEach(function(t){const m=t.d.slice(0,7),c=_spCatOf(t);by[m]=by[m]||{};by[m][c]=(by[m][c]||0)+t.amt;cs[c]=(cs[c]||0)+t.amt;});
   const ms=Object.keys(by).sort();if(!ms.length)return '<div class="pv-empty">No spending in this range.</div>';
@@ -7395,8 +7396,8 @@ function _spCutHtml(cats,rec,f){const c=SP.meta.cut,disc=cats.filter(function(x)
   const subs=rec.filter(function(m){return c.off[m.k];}).reduce(function(s,m){return s+m.mo;},0),subsInDisc=rec.filter(function(m){return c.off[m.k]&&_spClsOf(m.cat)==='disc';}).reduce(function(s,m){return s+m.mo;},0);
   const S=Math.max(0,(D-subsInDisc)*(c.pct/100)+subs),r=(val('f-ret')||7)/100/12,n=120,fv=r>0?S*((Math.pow(1+r,n)-1)/r):S*n,x=(val('oi-x')||15)/100;
   return '<div class="pv-card"><b class="pv-h">What could be cut</b><p class="pv-mut" style="margin:.3rem 0 .5rem;font-size:12.5px">Discretionary categories: '+(disc.length?disc.map(function(x){return _esc(SP_CAT[x.k].n);}).join(', '):'none yet')+' — '+_pvM(D,0)+'/mo. Change a category’s kind in the table.</p>'+
-    '<div class="field"><label>Cut discretionary spending by <span class="val">'+c.pct+'%</span></label><input type="range" min="0" max="60" step="5" value="'+c.pct+'" oninput="spCut(\'pct\',this.value)" aria-label="Cut discretionary spending by percent"></div>'+
-    (rec.length?'<div style="font-size:12.5px;margin:.2rem 0 .4rem">Cancel recurring:'+rec.map(function(m){return '<label class="pv-chk" style="display:flex;align-items:center;gap:.35rem;margin-top:2px"><input type="checkbox"'+(c.off[m.k]?' checked':'')+' onchange="spCut(\'off\','+JSON.stringify(m.k).replace(/"/g,'&quot;')+',this.checked)"> '+_esc(m.k)+' <span class="pv-num pv-mut">'+_pvM(m.mo,2)+'/mo</span></label>';}).join('')+'</div>':'')+
+    '<div class="field"><label>Cut discretionary spending by <span class="val">'+c.pct+'%</span></label><input type="range" min="0" max="60" step="5" value="'+c.pct+'" data-tf="spCutPct" data-tf-on="input" aria-label="Cut discretionary spending by percent"></div>'+
+    (rec.length?'<div style="font-size:12.5px;margin:.2rem 0 .4rem">Cancel recurring:'+rec.map(function(m){return '<label class="pv-chk" style="display:flex;align-items:center;gap:.35rem;margin-top:2px"><input type="checkbox"'+(c.off[m.k]?' checked':'')+' data-tf="spCutOff" data-tf-on="change" data-v="'+_esc(m.k)+'"> '+_esc(m.k)+' <span class="pv-num pv-mut">'+_pvM(m.mo,2)+'/mo</span></label>';}).join('')+'</div>':'')+
     '<div class="tool-result" style="margin-top:.4rem"><div class="rl">Freed up</div><div class="rv" style="color:var(--green)">'+_pvM(S,0)+'/mo</div><div class="rs">'+_pvM(S*12,0)+' a year · invested at your plan’s '+(r*1200).toFixed(1)+'% it grows to about '+_pvM(fv,0)+' in 10 years · the one-income check would need '+_pvM(S/(1-x),0)+'/mo less take-home</div></div></div>';}
 function spCls(c,v){SP.meta.cls[c]=v;_spSaveMeta();renderSpending();}
 function spCut(k,v,on){if(k==='pct')SP.meta.cut.pct=Math.max(0,Math.min(60,+v||0));else{if(on)SP.meta.cut.off[v]=1;else delete SP.meta.cut.off[v];}_spSaveMeta();clearTimeout(window._spCutT);window._spCutT=setTimeout(renderSpending,k==='pct'?120:0);}
@@ -7422,8 +7423,8 @@ async function spImpFiles(fl){if(!_spImp)return;const F=Array.prototype.slice.ca
     _spImp.files.push(R);if(ov)ov.innerHTML=_spImpHtml();}
   _spImp.busy=false;if(ov)ov.innerHTML=_spImpHtml();}
 function _spImpHtml(){const S=_spImp||{files:[]},ok=S.files.filter(function(r){return !r.err&&r.ok&&!r.already;});
-  let h='<div class="modal" style="max-width:720px;width:min(720px,96vw)"><div class="modal-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:.8rem"><div><h2 id="sp-imp-title" style="font-size:1.1rem;margin:0">Import card statements</h2><div style="font-size:.6rem;color:var(--muted);margin-top:.25rem;overflow-wrap:anywhere">PDF statements exactly as issued (American Express, Navy Federal). Each is read in this browser and checked against its own printed totals; one that doesn’t add up to the cent isn’t imported. The PDFs aren’t kept.</div></div><button class="modal-close" type="button" onclick="spImpClose()" aria-label="Close">&times;</button></div>'+
-    '<label ondragover="event.preventDefault()" ondrop="spImpDrop(event)" style="display:block;border:2px dashed var(--border);border-radius:12px;padding:.9rem;text-align:center;cursor:pointer;font-size:.62rem"><input type="file" id="sp-imp-file" accept=".pdf,application/pdf" multiple style="display:none" onchange="spImpFiles(this.files)"><b>'+(S.files.length?'Add more statements':'Choose statements')+'</b> <span style="color:var(--muted)">or drop them here · several at once is fine</span></label>';
+  let h='<div class="modal" style="max-width:720px;width:min(720px,96vw)"><div class="modal-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:.8rem"><div><h2 id="sp-imp-title" style="font-size:1.1rem;margin:0">Import card statements</h2><div style="font-size:.6rem;color:var(--muted);margin-top:.25rem;overflow-wrap:anywhere">PDF statements exactly as issued (American Express, Navy Federal). Each is read in this browser and checked against its own printed totals; one that doesn’t add up to the cent isn’t imported. The PDFs aren’t kept.</div></div><button class="modal-close" type="button" data-tf="spImpClose" aria-label="Close">&times;</button></div>'+
+    '<label ondragover="event.preventDefault()" ondrop="spImpDrop(event)" style="display:block;border:2px dashed var(--border);border-radius:12px;padding:.9rem;text-align:center;cursor:pointer;font-size:.62rem"><input type="file" id="sp-imp-file" accept=".pdf,application/pdf" multiple style="display:none" data-tf="spImpFiles" data-tf-on="change"><b>'+(S.files.length?'Add more statements':'Choose statements')+'</b> <span style="color:var(--muted)">or drop them here · several at once is fine</span></label>';
   if(S.busy)h+='<div class="pv-mut" style="margin-top:.6rem;font-size:.62rem">Reading…</div>';
   S.files.forEach(function(R){h+='<div style="margin-top:.6rem;border:1px solid var(--border);border-radius:10px;padding:.55rem .7rem;font-size:.6rem;line-height:1.7;overflow-wrap:anywhere">';
     if(R.err){h+='<b>'+_esc(R.fname)+'</b><div style="color:var(--red)">'+_esc(R.err)+'</div></div>';return;}
@@ -7431,7 +7432,7 @@ function _spImpHtml(){const S=_spImp||{files:[]},ok=S.files.filter(function(r){r
     h+='<div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><b>'+_esc(R.card)+' ••'+_esc(R.acct4)+' · closes '+_pfDateLbl(R.close)+'</b>'+(R.already?'<span class="pv-mut">already imported</span>':R.ok?'<span style="color:var(--green)">✓ adds up to the cent</span>':'<span style="color:var(--red)">✗ doesn’t add up — not imported</span>')+'</div>'+
       '<div>'+ch+' purchase'+(ch===1?'':'s')+' ('+fmtF(R.sum.charge)+') · '+cr+' refund'+(cr===1?'':'s')+'/credit'+(cr===1?'':'s')+' ('+fmtF(R.sum.cred)+') · '+py+' payment'+(py===1?'':'s')+' (not spending)'+(R.members.length>1?' · '+R.members.map(function(m){return _esc(m.name);}).join(', '):'')+(R.dups&&!R.already?' · '+R.dups+' already imported from another statement':'')+'</div>'+
       '<details><summary style="cursor:pointer;color:var(--muted)">Checks</summary>'+R.checks.map(function(c){return '<div style="color:'+(c.ok?'var(--muted)':'var(--red)')+'">'+(c.ok?'✓ ':'✗ ')+_esc(c.n)+' · '+_esc(c.d)+'</div>';}).join('')+'</details></div>';});
-  h+='<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem;flex-wrap:wrap"><button class="btn" type="button" onclick="spImpClose()">'+(S.files.length?'Cancel':'Close')+'</button>'+(S.files.length?'<button class="btn primary" type="button" id="sp-imp-go" onclick="spImpCommit()"'+(ok.length&&!S.busy?'':' disabled')+'>'+(ok.length?'Import '+ok.length+' statement'+(ok.length>1?'s':''):'Nothing to import')+'</button>':'')+'</div></div>';
+  h+='<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem;flex-wrap:wrap"><button class="btn" type="button" data-tf="spImpClose">'+(S.files.length?'Cancel':'Close')+'</button>'+(S.files.length?'<button class="btn primary" type="button" id="sp-imp-go" data-tf="spImpCommit"'+(ok.length&&!S.busy?'':' disabled')+'>'+(ok.length?'Import '+ok.length+' statement'+(ok.length>1?'s':''):'Nothing to import')+'</button>':'')+'</div></div>';
   return h;}
 function spImpCommit(){const S=_spImp;if(!S)return;const ok=S.files.filter(function(r){return !r.err&&r.ok&&!r.already;});if(!ok.length)return;
   const have={};SP.tx.forEach(function(t){have[t.id]=1;});const stm=[],tx=[];
@@ -7439,6 +7440,34 @@ function spImpCommit(){const S=_spImp;if(!S)return;const ok=S.files.filter(funct
     R.tx.forEach(function(t){if(have[t.id])return;have[t.id]=1;tx.push({id:t.id,stmt:t.stmt,issuer:t.issuer,card:t.card,acct4:t.acct4,d:t.d,post:t.post||null,desc:t.desc,loc:t.loc||'',extra:(t.extra||[]).filter(function(x){return !/@|\d{6,}/.test(x);}).slice(0,2),amt:t.amt,type:t.type,member:t.member||'',last4:t.last4||''});});});
   Promise.all([_spPut('stmts',stm),_spPut('tx',tx)]).then(function(){SP.stmts=SP.stmts.concat(stm);SP.tx=SP.tx.concat(tx);spImpClose();renderSpending();toast('Imported '+stm.length+' statement'+(stm.length>1?'s':'')+' · '+tx.length+' rows','var(--green)');})
     .catch(function(e){toast('Couldn’t save: '+(e&&e.message||e),'var(--red)');});}
+// ===== Delegated actions (audit Phase 3) =====
+// Screens that show imported data (Spending, brokerage history import, backup restore preview) carry their
+// values in escaped data- attributes, and one listener per event reads them. Imported text is never placed
+// inside JavaScript in the page. Only the actions listed here can run.
+const TF_ACT={
+  spImpOpen:function(){spImpOpen();},
+  spExport:function(){spExport();},
+  spRestore:function(d,t){spRestore(t.files&&t.files[0]);},
+  spSet:function(d){spSet(d.k,d.v);},
+  spToggle:function(d){spSet(d.k,SP.ui[d.k]===d.v?null:d.v);},
+  spCls:function(d,t){spCls(d.v,t.value);},
+  spDelStmt:function(d){spDelStmt(d.v);},
+  spCat:function(d,t){spCat(d.kind,d.v,t.value);},
+  spCutPct:function(d,t){spCut('pct',t.value);},
+  spCutOff:function(d,t){spCut('off',d.v,t.checked);},
+  spImpClose:function(){spImpClose();},
+  spImpFiles:function(d,t){spImpFiles(t.files);},
+  spImpCommit:function(){spImpCommit();},
+  pfImpUndo:function(d){pfImpUndo(/^\d+$/.test(d.a)?Number(d.a):d.a,d.b);},
+  bkCancel:function(){const ov=el('info-overlay');if(ov)ov.classList.remove('open');window._bkPending=null;},
+  bkConfirm:function(){_bkConfirm();}
+};
+['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(e){
+  const t=e.target&&e.target.closest?e.target.closest('[data-tf]'):null;if(!t)return;
+  if((t.getAttribute('data-tf-on')||'click')!==ev)return;
+  const k=t.getAttribute('data-tf'),f=Object.prototype.hasOwnProperty.call(TF_ACT,k)?TF_ACT[k]:null;
+  if(f){try{f(t.dataset,t,e);}catch(err){console.error(err);}}
+});});
 // ===== Investment tab v2 — "Briefing" layout =====
 // Hero (value + headline stats) beside one switchable visual (value over time ⇄ holdings map),
 // "worth your attention" insights, consolidated holdings (combined / by account) with
@@ -10362,11 +10391,17 @@ const MarketData=(function(){
   function getHistory(t){ const c=load(); return (c.history&&c.history[(t||'').trim().toUpperCase()])||[]; }
   function _parseYahoo(txt){ try{ const j=typeof txt==='string'?JSON.parse(txt):txt; const r=j&&j.chart&&j.chart.result&&j.chart.result[0]; if(!r)return []; const ts=r.timestamp||[],q=r.indicators&&r.indicators.quote&&r.indicators.quote[0],cl=(q&&q.close)||[],out=[]; for(let k=0;k<ts.length;k++){ const c=cl[k]; if(c==null)continue; out.push({d:new Date(ts[k]*1000).toISOString().slice(0,10),c:Math.round(c*100)/100}); } return out; }catch(e){return [];} }
   // Best-effort historical backfill from Yahoo Finance's free daily chart JSON via the same public CORS proxies the TSP sync uses. Degrades gracefully — if every transport fails, history just keeps accumulating daily.
+  // Drop impossible closes and one-day spikes, and refuse a series whose latest close is far from the
+  // price you last accepted (wrong symbol or a bad proxy response).
+  function _histSane(sym,rows){rows=(rows||[]).filter(function(r){return r&&/^\d{4}-\d{2}-\d{2}$/.test(r.d)&&isFinite(r.c)&&r.c>0;});
+    const out=rows.filter(function(r,k){if(k===0||k===rows.length-1)return true;const a=rows[k-1].c,b=rows[k+1].c;return !(Math.abs(r.c/a-1)>0.5&&Math.abs(r.c/b-1)>0.5);});
+    const q=(load().byTicker||{})[sym];if(q&&q.price>0&&out.length&&Math.abs(out[out.length-1].c/q.price-1)>0.25)return [];
+    return out;}
   function backfill(sym){ sym=(sym||'').trim().toUpperCase(); if(!sym)return Promise.resolve(0);
     const u='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?range=1y&interval=1d',enc=encodeURIComponent(u);
     const transports=['https://corsproxy.io/?url='+enc,'https://api.allorigins.win/raw?url='+enc,'https://api.codetabs.com/v1/proxy/?quest='+enc,u];
     let i=0; function tryNext(){ if(i>=transports.length)return Promise.resolve(0); const url=transports[i++];
-      return fetch(url).then(function(r){return r.text();}).then(function(txt){ const rows=_parseYahoo(txt); if(!rows.length)throw new Error('empty'); const c=load(); if(!c.history)c.history={}; c.history[sym]=rows.slice(-260); save(c); return rows.length; }).catch(function(){return tryNext();});
+      return fetch(url).then(function(r){return r.text();}).then(function(txt){ const rows=_histSane(sym,_parseYahoo(txt)); if(!rows.length)throw new Error('empty'); const c=load(); if(!c.history)c.history={}; c.history[sym]=rows.slice(-260); save(c); return rows.length; }).catch(function(){return tryNext();});
     } return tryNext();
   }
   // Live quotes for the given tickers: no daily gate, no sector lookups. Reports HTTP 429 so the caller can back off.
@@ -10389,7 +10424,7 @@ const MarketData=(function(){
           .then(function(){ recordHistory(c); save(c); apply(c); return {ok:ok,total:tks.length}; });
       });
   }
-  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers, held:function(){return load().held||{};}, acceptHeld:acceptHeld, _gate:_pxPut};
+  return {refresh:refresh, live:live, status:status, apply:function(){apply(load());}, getHistory:getHistory, backfill:backfill, setProvider:function(p){if(providers[p])provider=p;}, providers:providers, held:function(){return load().held||{};}, acceptHeld:acceptHeld, _gate:_pxPut, _hist:_histSane};
 })();
 // ===== Live prices during market hours (R7e) =====
 // While the US market is open (NYSE hours and holidays, Eastern time) the app polls quotes for every
@@ -10847,24 +10882,13 @@ async function liveFetchTspPrices(announce,out){
   const d=new Date(),st=new Date(d.getTime()-14*864e5);
   const ymd=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());
   const tspUrl='https://www.tsp.gov/data/fund-price-history.csv?startdate='+ymd(st)+'&enddate='+ymd(d)+'&Lfunds=1&InvFunds=1&download=0';
-  // Try the direct GET first (works if TSP serves CORS headers / on same host),
-  // then route the SAME public request through CORS proxies that echo it back
-  // with permissive headers. TSP share prices are public data, no credentials.
-  const enc=encodeURIComponent(tspUrl);
-  // 1) The GitHub feed first (CORS-enabled, works from file://). Cache-bust so
-  //    GitHub's ~5-min raw CDN cache doesn't serve a stale copy. 2) then direct
-  //    TSP + public CORS proxies as best-effort fallbacks.
+  // 1) The GitHub feed first (CORS-enabled, works from file://). Cache-bust so GitHub's ~5-min CDN cache
+  //    doesn't serve a stale copy. 2) Then TSP.gov directly. Free CORS proxies are no longer used: a
+  //    third party could change the numbers. If both fail, the caller falls back to saved prices.
   const transports=[];
   if(TSP_FEED_URL && TSP_FEED_URL.indexOf('YOUR_GITHUB_USERNAME')===-1)
     transports.push(TSP_FEED_URL+(TSP_FEED_URL.indexOf('?')===-1?'?':'&')+'t='+Date.now());
-  transports.push(
-    tspUrl,
-    'https://api.allorigins.win/raw?url='+enc,
-    'https://api.allorigins.win/get?url='+enc,
-    'https://corsproxy.io/?url='+enc,
-    'https://api.codetabs.com/v1/proxy/?quest='+enc,
-    'https://thingproxy.freeboard.io/fetch/'+tspUrl
-  );
+  transports.push(tspUrl);
   for(const u of transports){
     try{
       let txt=await tspTryGet(u,9000);
@@ -14754,7 +14778,7 @@ function _bkPreview(V,fname){
     '<div style="font-size:.8rem;line-height:1.5"><div style="color:var(--muted);margin-bottom:.4rem;overflow-wrap:anywhere">'+_esc(fname||'backup file')+'</div>'+
     '<ul style="margin:0 0 .7rem 1rem;padding:0">'+rows+'</ul>'+
     '<div style="margin-bottom:.9rem">This replaces the '+nCur+' plan'+(nCur===1?'':'s')+' on this device. A copy of '+(nCur===1?'it':'them')+' is kept, and <b>Settings &gt; Data &gt; Undo last restore</b> brings '+(nCur===1?'it':'them')+' back.</div>'+
-    '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button class="btn" type="button" onclick="el(\'info-overlay\').classList.remove(\'open\');window._bkPending=null">Cancel</button><button class="btn primary" type="button" id="bk-go" onclick="_bkConfirm()">Restore</button></div></div>');
+    '<div style="display:flex;gap:.5rem;justify-content:flex-end"><button class="btn" type="button" data-tf="bkCancel">Cancel</button><button class="btn primary" type="button" id="bk-go" data-tf="bkConfirm">Restore</button></div></div>');
 }
 function _bkConfirm(){const V=window._bkPending;window._bkPending=null;const ov=el('info-overlay');if(ov)ov.classList.remove('open');if(V)_bkApply(V);}
 function _bkPrior(){try{const p=JSON.parse(localStorage.getItem('fp_prerestore')||'null');if(!p||!p.clients)return null;const V=_bkValidate({clients:p.clients,currentClientId:p.currentClientId});return V.err?null:{V:V,savedAt:p.savedAt};}catch(e){return null;}}
@@ -15888,7 +15912,7 @@ function onBudgetItemInput(cat,id,field,v){
   if(field==='amount'){const sp=el('bxv-'+id); if(sp)sp.textContent=fmtF(parseFloat(v)||0);}
   calcBudget();if(typeof scheduleAutoSave==='function')scheduleAutoSave();
 }
-function _esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function _esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function renderBudgetItems(){
   BUDGET_CATS.concat(customCats.map(c=>'cc'+c.id)).forEach(cat=>{
     const c=el('bx-'+cat.toLowerCase()); if(!c)return;
@@ -16137,7 +16161,7 @@ function renderBudgetPie(data,total){
   pie.innerHTML=_donutSVG(data,200,fmt(total),'/mo');
   if(leg)leg.innerHTML=data.map(d=>{
     const pct=total>0?(d.value/total*100):0;
-    return '<div style="display:flex;align-items:center;gap:.35rem;font-size:.58rem"><input type="color" value="'+d.color+'" title="Change slice color" onchange="setBudgetColor(\''+d.name+'\',this.value)" style="width:15px;height:15px;border:1px solid var(--border);border-radius:3px;padding:0;background:none;cursor:pointer;flex:0 0 auto"><span style="flex:1;color:var(--text)">'+d.name+'</span><span style="color:var(--muted);font-family:\'JetBrains Mono\',monospace">'+pct.toFixed(0)+'%</span></div>';
+    return '<div style="display:flex;align-items:center;gap:.35rem;font-size:.58rem"><input type="color" value="'+_esc(d.color)+'" title="Change slice color" data-bk="'+_esc(d.name)+'" onchange="setBudgetColor(this.dataset.bk,this.value)" style="width:15px;height:15px;border:1px solid var(--border);border-radius:3px;padding:0;background:none;cursor:pointer;flex:0 0 auto"><span style="flex:1;color:var(--text)">'+_esc(d.name)+'</span><span style="color:var(--muted);font-family:\'JetBrains Mono\',monospace">'+pct.toFixed(0)+'%</span></div>';
   }).join('');
 }
 function _ring(pct,color){
@@ -19346,7 +19370,7 @@ function calcSnowball(){
       const pct=(d.paidMonth/Math.max(1,N))*100;
       let dead='';
       if(d.defEnd&&!d.indef&&d.apr>0){const dm=Math.round((d.defEnd-simNow)/(30.44*86400000));const dpct=Math.min(100,(dm/Math.max(1,N))*100);dead='<div class="dtx-gdead" style="left:'+dpct+'%" data-lbl="'+mLbl(dm)+' promo"></div>';}
-      return '<div class="dtx-grow"><div class="dtx-glbl"><span class="sw" style="background:'+d.color+'"></span><span class="nm">'+d.name+'</span></div><div class="dtx-gtrack"><div class="dtx-gbar" style="width:'+pct+'%;background:'+d.color+'">'+mLbl(d.paidMonth)+'</div>'+dead+'</div></div>';
+      return '<div class="dtx-grow"><div class="dtx-glbl"><span class="sw" style="background:'+_esc(d.color)+'"></span><span class="nm">'+_esc(d.name)+'</span></div><div class="dtx-gtrack"><div class="dtx-gbar" style="width:'+pct+'%;background:'+d.color+'">'+mLbl(d.paidMonth)+'</div>'+dead+'</div></div>';
     }).join('');
     const ax=el('dtx-cascade-axis');if(ax){let s='';const step=Math.max(1,Math.round(N/6));for(let i=0;i<=N;i+=step)s+='<span>'+mLbl(i)+'</span>';ax.innerHTML=s;}
     const roll=el('dtx-rollnote');if(roll){
@@ -20292,6 +20316,9 @@ function _icKnownAnswer(){
     add('Backup restore: bad files are refused',!bv1.err&&bv1.plans.length===1&&!!bv2.err&&!!bv3.err&&!!bv4.err&&!!bv5.err,'a valid plan passes; an empty file, a forbidden key, a damaged debt list and a non-backup are refused');}catch(e){add('Backup restore checks',false,e.message);}
   try{var pc={byTicker:{ZZTEST:{price:100,prevClose:100,asOf:new Date().toISOString()}}},pg1=MarketData._gate(pc,'ZZTEST',{price:110,prevClose:100,asOf:new Date().toISOString()}),pg2=MarketData._gate(pc,'ZZTEST',{price:150,prevClose:110,asOf:new Date().toISOString()});
     add('Prices: a large jump is held for review',pg1===true&&pg2===false&&pc.byTicker.ZZTEST.price===110&&!!pc.held&&pc.held.ZZTEST.price===150,'+10% is applied; a +36% jump is held and the last accepted price stays');}catch(e){add('Price sanity check',false,e.message);}
+  try{add('Escaping: quotes and tags in names show as text',_esc('<b class="x">Kid\'s</b>')==='&lt;b class=&quot;x&quot;&gt;Kid&#39;s&lt;/b&gt;','tags, double and single quotes are all encoded before a name reaches the page');}catch(e){add('Escaping',false,e.message);}
+  try{var hs=MarketData._hist('ZZTEST',[{d:'2026-01-02',c:10},{d:'2026-01-03',c:10.2},{d:'2026-01-04',c:31},{d:'2026-01-05',c:10.3},{d:'2026-01-06',c:-1},{d:'2026-01-07',c:10.4}]);
+    add('Price history: bad points are dropped',hs.length===4&&hs.every(function(r){return r.c>0&&r.c<20;}),'a one-day spike to 31 and a negative close are removed; the 4 good closes stay');}catch(e){add('Price history check',false,e.message);}
   try{if(typeof _stmtParse==='function'){
     var mkL=function(rows){return rows.map(function(r,i){var it=r.map(function(c){return {x:c[0],s:c[1],w:c[1].length*4};});return {p:1,y:900-i*10,items:it,text:it.map(function(x){return x.s;}).join(' ')};});};
     var rowsA=[[[100,'American Express® Gold Card']],[[94,'Closing Date 01/12/26'],[456,'Account Ending 1-23456']],[[397,'Account Total']],[[401,'Previous Balance'],[531,'$100.00']],[[401,'Payments/Credits'],[531,'-$105.00']],
