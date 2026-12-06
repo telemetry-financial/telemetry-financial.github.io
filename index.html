@@ -27,10 +27,9 @@ window.TF_SHARED=true;
   }catch(e){ /* storage blocked: app falls back to its own in-memory behavior */ }
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="./vendor/sheetjs/xlsx.full.min.js"></script>
 <script>/* apply saved theme before paint to avoid a flash; default = light */(function(){try{var t=localStorage.getItem('fp_theme');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
-<link href="./telemetry-financial_files/css2" rel="stylesheet">
-<link href="./telemetry-financial_files/css2(1)" rel="stylesheet">
+<link href="./vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 :root[data-theme="dark"]{
   --bg:#07090c;--surface:#0e1117;--surface2:#141920;--border:#313a4d;
@@ -7250,7 +7249,7 @@ function _pdfjsLoad(){if(_pdfjs)return Promise.resolve(_pdfjs);const V='4.10.38'
   const go=function(base){return import(base+'pdf.min.mjs').then(function(m){m.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';_pdfjs=m;return m;});};
   const local=location.protocol==='file:'?null:new URL('./vendor/pdfjs/',location.href).href;
   return (local?go(local):Promise.reject()).catch(function(){return go(cdn);});}
-async function _pdfLinesFrom(buf){const pj=await _pdfjsLoad(),doc=await pj.getDocument({data:new Uint8Array(buf)}).promise,out=[];
+async function _pdfLinesFrom(buf){const pj=await _pdfjsLoad(),doc=await pj.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise,out=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();
     const items=tc.items.filter(function(i){return i.str&&i.str.trim();}).map(function(i){return {x:i.transform[4],y:i.transform[5],w:i.width,s:i.str};});
     items.sort(function(a,b){return b.y-a.y||a.x-b.x;});const L=[];
